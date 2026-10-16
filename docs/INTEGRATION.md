@@ -1,0 +1,199 @@
+# Integration guide — bring your own tenant / IdP (FR-D5)
+
+agentspm is tenant-agnostic by design: nothing in the code, config or
+fixtures is tied to any specific organization. All tenant identity comes from
+environment variables (`AGENTSPM_*`, see `.env.example`) referenced by
+`deploy/agentspm.example.yaml`. This guide walks through integrating **your
+own** Entra ID tenant, Git hosting and (optionally) an LLM-gateway posture
+endpoint, and through adding a collector for a different IdP.
+
+> Values shown below (`11111111-…`, `22222222-…`, `example.com`, `contoso`)
+> are documented synthetic placeholders. Never commit real identifiers —
+> the pre-commit identifier scan blocks them (`scripts/identifier_scan.py`).
+
+## 1. Entra ID collector
+
+### 1.1 Create a DEDICATED app registration
+
+Create a **new** app registration used by nothing else (INV-12 / SEC-D3).
+Never reuse an existing client (an SSO proxy, a dashboard, another tool):
+reuse mixes privileges, makes the collector's sign-in telemetry useless as a
+detection channel, and makes credential rotation a shared-fate event.
+
+In the Microsoft Entra admin center: *Identity → Applications → App
+registrations → New registration*, e.g. name `agentspm-collector`,
+single-tenant, no redirect URI (this is a daemon, not a login app).
+
+### 1.2 Grant EXACTLY these application permissions
+
+| Permission (Microsoft Graph, application type) | When | Why |
+|---|---|---|
+| `Application.Read.All` | always | covers applications, service principals, their owners and app-role assignments — the whole inventory surface the collector needs |
+| `DelegatedPermissionGrant.Read.All` | **only** if delegated consent grants are in scope (`include_grants: true`) | reads oauth2 permission grants; leave it out otherwise |
+
+**`Directory.Read.All` is PROHIBITED.** It would unlock users, groups and
+devices — directory-wide personal data the posture purpose does not need
+(data minimization, `docs/PRIVACY.md` section 6). Owner expansion works under
+`Application.Read.All` via `/applications/{id}/owners?$select=id,userPrincipalName`
+(ASSUM-01); the collector never requests more, and `agentspm doctor` warns
+when the token carries broader roles than expected.
+
+**No write scope, ever.** Read-only is enforced by the app permissions in
+the tenant, not merely by collector code (INV-01): even a compromised or
+buggy collector cannot mutate the directory.
+
+### 1.3 Admin consent
+
+Grant tenant-wide admin consent for the permissions above and **record who
+granted it and when** — the consent record is part of your evidence trail and
+of the GDPR position (K1 pattern: an operator who can grant consent
+administers the tenant; an operator who cannot must stop and obtain the
+tenant owner's written authorization — see `docs/PRIVACY.md` section 4).
+
+### 1.4 Credential: certificate over secret, expiry ≤ 180 days
+
+Prefer a **certificate credential** (OIDC client-credentials with an RFC 7523
+client assertion, `x5t#S256`): no shared secret at rest in the IdP, and the
+private key stays on your scan host. Set the credential **expiry to 180 days
+or less** and track it:
+
+```yaml
+# deploy config — doctor fails on expired, warns < 30 days:
+credentials:
+  - name: entra-client-certificate
+    not_after: "2027-01-31T00:00:00Z"
+```
+
+A client secret is supported only as a fallback (`AGENTSPM_CLIENT_SECRET`);
+the collector logs a WARN when it is used.
+
+### 1.5 Environment
+
+```sh
+cp .env.example .env            # .env is gitignored — never commit it
+# then fill in:
+AGENTSPM_TENANT_ID=11111111-1111-4111-8111-111111111111
+AGENTSPM_CLIENT_ID=22222222-2222-4222-8222-222222222222
+AGENTSPM_CLIENT_CERT_PATH=/path/to/collector-client-cert.pem
+AGENTSPM_ORG=contoso            # URN org segment for generated asset ids
+AGENTSPM_EVIDENCE_STORE=/srv/agentspm/evidence   # encrypted volume
+```
+
+Enable the collector in your copy of `deploy/agentspm.example.yaml`
+(`collectors.entra.enabled: true`). Sovereign clouds: override
+`graph_base_url` / `authority` there.
+
+### 1.6 Verify with doctor, then run manually
+
+```sh
+uv run agentspm doctor          # OPA pin, age recipients, credential expiry, scopes
+uv run agentspm scan --collector entra
+```
+
+**Live runs are manual and stay off CI (SEC-D4):** no federated credential
+from any CI system into your tenant, no scheduled pipeline against a
+production tenant. Run scans from an operator session (or a bastion host you
+control); **output goes only to the evidence store** — never into CI logs,
+artifacts or the repository. Entra sign-in logs for the collector's service
+principal are your detection channel: review them for unexpected activity.
+
+## 2. gitrepo collector
+
+- Token: GitHub fine-grained token / GitHub App installation token with
+  `contents: read` only, or a GitLab token with the `read_api` scope.
+  Expiry ≤ 90 days. Provide it via the env variable named in `token_env`.
+- The collector lists `.mcp.json`, `SKILL.md` and `agents/*.yaml` through the
+  tree + raw-content APIs — it never clones, never writes.
+- Limits (1 MiB/file, 200 matched files/repo) and `yaml.safe_load` are
+  non-negotiable parsing guards; unparseable files are dropped and logged.
+- Everything collected here is `trust_class: declared` — it documents what a
+  repository *claims*, and never overrides gateway-attested attributes
+  (INV-08).
+
+## 3. gateway collector
+
+Point it at an enforcement point implementing the posture read contract
+(`contracts/gateway/v0.1/openapi.yaml`):
+
+- OIDC client credentials with the `posture-reader` scope — a dedicated
+  machine client on the gateway side, never a user/admin credential.
+- Events are accepted **only** with a verified hash chain (`record_hash` /
+  `prev_hash` non-null); a batch that fails verification is rejected whole.
+- `downgrade_to_declared: true` keeps gateway data at `trust_class: declared`
+  until you have verified the gateway's audit-chain integrity end to end
+  (SEC-D2) — flip it off deliberately, not by default.
+
+## 4. Adding a collector for another IdP
+
+`src/agentspm/collectors/base.py` defines a structural `Collector` protocol;
+Entra is the first implementation, not a special case. A new IdP (or any
+read-only source) plugs in without touching the core pipeline:
+
+```python
+"""Example skeleton: a collector for another IdP."""
+from collections.abc import Mapping
+from typing import Any
+
+from agentspm.collectors.base import (
+    CollectResult,
+    HttpSettings,
+    SharedHttpClient,
+    register_collector,
+)
+from agentspm.models import AssetDocument
+
+
+class ExampleIdpCollector:
+    name = "example-idp"
+
+    def __init__(self, config: Mapping[str, Any], env: Mapping[str, str]) -> None:
+        settings = HttpSettings.from_env(env)           # timeouts, retries, proxy, CA
+        base_url = str(config["base_url"])              # e.g. https://idp.example.com
+        self._client = SharedHttpClient(settings, base_url=base_url)
+
+    def collect(self, state: Mapping[str, Any] | None = None) -> CollectResult:
+        documents: list[AssetDocument] = []
+        # 1. read identities/apps via the IdP's READ-ONLY API (GET only — INV-01)
+        # 2. map them to schema/v0.1 documents with provenance:
+        #    source={"collector": self.name, "trust_class": "declared",
+        #            "raw_ref": "<resource path, never a payload>"}
+        # 3. persist ONLY a documented attribute whitelist (PRIVACY.md s.6)
+        # 4. on source-side failure return CollectResult(complete=False, ...)
+        return CollectResult(collector=self.name, documents=tuple(documents))
+
+
+@register_collector("example-idp")
+def build(config: Mapping[str, Any], env: Mapping[str, str]) -> ExampleIdpCollector:
+    return ExampleIdpCollector(config, env)
+```
+
+Then add a config section under `collectors:` and enable it. Binding rules
+for any new collector: read-only API usage only, an explicit attribute
+whitelist for anything person-related, `raw_ref` as a pointer (never a
+payload), partial results instead of exceptions, and state via
+`CollectResult.state` (persisted by the runner).
+
+## 5. Release signing key (maintainers)
+
+The release workflow (`.github/workflows/release.yml`) signs artifacts with a
+**key-based** cosign signature while the repository is private (keyless
+signing would publish the project's existence in the Rekor transparency log —
+that switch is a publication-gate item, see `docs/RELEASE-GATE.md`).
+
+One-time setup — the workflow only *uses* the key, it never generates one:
+
+```sh
+cosign generate-key-pair           # prompts for a password; writes cosign.key / cosign.pub
+```
+
+1. Store `cosign.key` as the **environment-scoped** GitHub Actions secret
+   `COSIGN_KEY` and the password as `COSIGN_PASSWORD`, both in a `release`
+   environment restricted to the default branch — never as repo-wide secrets.
+2. Commit nothing: the pre-commit hook blocks private-key material; `cosign.key`
+   must not exist inside the working tree.
+3. Back up the key pair **offline, age-encrypted** (`age -e -R <recipients>`)
+   to ≥ 2 recipients, consistent with the `agentspm export` rule.
+4. Publish `cosign.pub` to verifiers out of band; verification procedure is in
+   `docs/ARCHITECTURE.md` (Evidence & deployment).
+5. Plan rotation: generate a new pair, re-sign the latest release, retire the
+   old public key with a dated note.

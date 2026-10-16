@@ -80,6 +80,29 @@ jobs:
       - name: opa test (13 controls x 3 tri-state fixtures + adversarial)
         run: ./opa test policies/v0.1/ -v --capabilities policies/v0.1/capabilities.json
 
+  # Offline/proxy install test (B10): the wheel must install into a clean venv
+  # with NO index access, from a wheelhouse prepared ahead of time — the
+  # bastion/air-gapped deployment path (docs/ARCHITECTURE.md).
+  offline-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: build the wheel
+        run: uv build
+      - name: prepare the offline wheelhouse (locked runtime deps, wheels only)
+        run: |
+          uv export --locked --no-emit-project --no-dev \
+            --format requirements.txt -o /tmp/requirements-runtime.txt
+          python3 -m pip download --only-binary :all: \
+            -r /tmp/requirements-runtime.txt -d /tmp/wheelhouse
+      - name: install into a clean venv with --no-index + smoke test
+        run: |
+          python3 -m venv /tmp/venv-offline
+          /tmp/venv-offline/bin/pip install --no-index \
+            --find-links /tmp/wheelhouse --find-links dist/ dist/agentspm-*.whl
+          /tmp/venv-offline/bin/agentspm --help
+
   identifier-scan:
     runs-on: ubuntu-latest
     steps:

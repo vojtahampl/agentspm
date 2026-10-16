@@ -1,0 +1,80 @@
+# agentspm — Kubernetes CronJob (DOCUMENTED REFERENCE ONLY, B10).
+#
+# The PRIMARY deployment mode is the wheel on a bastion host under an
+# operator's control (docs/ARCHITECTURE.md). A cluster-scheduled scan
+# concentrates collector credentials on the cluster (THREAT-MODEL T-09) and
+# live IdP scans must never run from shared CI infrastructure (SEC-D4) —
+# weigh that deliberately before adopting this manifest.
+#
+# Placeholders: registry.example.com image reference, secret/PVC names.
+# The `agentspm-env` Secret carries the AGENTSPM_* variables from
+# .env.example (tenant id, client id, cert path, OPA pin, ...). Evidence
+# lands exclusively on the mounted volume — never in pod logs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: agentspm-scan
+  labels:
+    app.kubernetes.io/name: agentspm
+spec:
+  schedule: "17 5 * * *" # daily; align with your evidence/retention policy
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # a failed scan is evidence too — do not retry blindly
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: agentspm
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: agentspm
+              # Build from Containerfile; push to YOUR registry; pin by digest
+              # in production (image: registry.example.com/agentspm@sha256:...).
+              image: registry.example.com/agentspm:0.1.0
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  agentspm scan
+                  agentspm evaluate
+                  agentspm report --format md   --out /data/evidence/report.md
+                  agentspm report --format json --out /data/evidence/report.json
+                  agentspm report --format sarif --out /data/evidence/report.sarif
+              envFrom:
+                - secretRef:
+                    name: agentspm-env
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: evidence
+                  mountPath: /data
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            # Encrypted-at-rest storage class; this PVC is the evidence store.
+            - name: evidence
+              persistentVolumeClaim:
+                claimName: agentspm-evidence
+            - name: tmp
+              emptyDir: {}

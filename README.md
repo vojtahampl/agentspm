@@ -1,62 +1,105 @@
 # agentspm
 
-Agent Security Posture Management (Agent-SPM) blueprint for EU-regulated,
-self-hosted environments: a vendor-neutral asset schema, an auditable OPA/Rego
-policy pack, read-only collectors, and an evidence-grade reporter.
+**Agent Security Posture Management (Agent-SPM) blueprint for EU-regulated,
+self-hosted environments.** agentspm inventories the AI agents an
+organization already runs — their identities, credentials, data access and
+enforcement-point routing — into a vendor-neutral asset graph with
+provenance, evaluates it against an auditable OPA/Rego policy pack
+(13 tri-state controls), and renders evidence-grade reports whose findings
+map to EU frameworks (NIS2/ZoKB, DORA, AI Act, GDPR, ISO 27001/42001 — every
+mapping `status: verify` until a human with a compliance role confirms it).
 
-> **Status: private development.** v0.1 is under construction. All examples and
-> fixtures are **synthetic only** (`example.com` / `contoso` domains, documented
-> synthetic GUIDs). No production data, no real tenant identifiers, anywhere in
-> this repository or its history.
-
-## What it IS
-
-- A **benchmark + schema + policy pack**, driven by a CLI pipeline:
-  `collect -> validate -> merge -> derive -> evaluate -> report`.
-- **Posture, not enforcement.** It finds, documents, and maps findings to EU
-  frameworks (NIS2/ZoKB, DORA, AI Act, ISO 42001). Every framework mapping
-  carries `status: verify` until a human with a compliance role confirms it.
-- **Tri-state results**: `pass` / `fail` / `unknown`. `unknown` is never scored
-  as `fail` — that is the difference between "we do not know" and "it is wrong".
-- **Single-tenant, self-hosted, zero infrastructure**: a SQLite file is the
-  evidence snapshot; no long-running service, no HTTP API, no UI.
-- **Tenant-agnostic**: bring your own IdP tenant via environment variables
-  (see `.env.example` and `deploy/agentspm.example.yaml`); no deployment is
-  hard-wired to any specific organization.
+> **Status: private development, pre-alpha.** All examples, fixtures and demo
+> output are **synthetic only** (`example.com` / `contoso` domains,
+> documented synthetic GUIDs) — see the claims rule in `docs/LANGUAGE.md`.
+> No production data and no real tenant identifiers exist anywhere in this
+> repository or its history (enforced by `scripts/identifier_scan.py` in
+> hooks and CI).
 
 ## What it is NOT
 
-- No runtime enforcement, guardrails, or DLP content inspection — an
-  enforcement point (such as an LLM governance gateway) owns those; agentspm
-  only reads its posture.
-- No web UI, no SaaS, no multi-tenant mode.
-- No model artifact scanning — existing tools are referenced by controls.
-- No compliance verdicts. Reports are evidence for your own assessment, and
-  self-audit output is an internal first pass, not independent validation.
+- **Posture, not enforcement.** It finds, documents and maps — it never
+  blocks, prevents or mutates anything. Runtime guardrails, DLP inspection
+  and routing belong to an enforcement point (such as an LLM governance
+  gateway); agentspm only reads its posture.
+- **Not an agent framework.** It does not build, host or orchestrate agents;
+  it scans the estate of agents you already have.
+- **Not legal advice and not a compliance verdict.** Reports are evidence for
+  your own assessment; `unknown` is reported as `unknown`, never scored as
+  `fail`; framework anchors stay `status: verify` until confirmed by a person
+  with a compliance role.
+- No web UI, no SaaS, no multi-tenant mode, no model artifact scanning.
 
-## Scope vs. Microsoft Agent Governance Toolkit
+## Scope vs. microsoft/agent-governance-toolkit
 
-Unlike the Microsoft Agent Governance Toolkit, which centers on agent discovery
-and governance within the Microsoft ecosystem, agentspm is a vendor-neutral,
-self-hosted Agent-SPM blueprint for EU-regulated environments — the full
-comparison lands with the v0.1 documentation set.
+The nearest OSS neighbor is the Microsoft Agent Governance Toolkit (MIT) — a
+**broader governance toolkit**, enforcement-first and aimed at governing
+agents through their lifecycle: discovery/AgentMesh, OPA/Cedar policy,
+SPIFFE/DID identity, sandboxing, tamper-evident audit, mappings to EU AI
+Act/NIST AI RMF/SOC 2.
 
-## Repository layout (work in progress)
+agentspm is deliberately **narrow**: a posture/evidence scanner over the
+**existing** estate — read-only collectors (Entra ID, Git hosting, gateway
+posture API), an asset graph with per-attribute provenance and
+attested-vs-declared precedence, tri-state controls, and an evidence report
+whose anchors target the EU regulatory set including the Czech ZoKB — all
+self-hosted with **zero infrastructure** (one CLI, one SQLite file, no
+service). If you need lifecycle governance and enforcement, use a toolkit
+like AGT at the enforcement layer; agentspm is the independent posture
+reading and audit-evidence layer next to it.
 
-- `schema/v0.1/` — JSON Schema 2020-12 contracts: asset graph (8 node kinds,
-  9 edge types, mandatory provenance) and the findings contract.
-- `schema/examples/` — synthetic example documents.
-- `policies/v0.1/` — OPA/Rego policy pack: 13 tri-state controls (`rego/`),
-  `opa test` suites (`tests/`), shared synthetic fixtures (`fixtures/`),
-  controls metadata with framework anchors (`controls.yaml`, all mappings
-  `status: verify`), and a pinned OPA capabilities file without network
-  builtins (`capabilities.json`).
-- `docs/CONTROLS.md` — generated control reference (regenerate with
-  `uv run python scripts/generate_controls_md.py`; CI fails on drift).
-- `src/agentspm/` — Python package (models, validator; pipeline follows).
-- `docs/adr/` — architecture decision records.
-- `docs/RELEASE-GATE.md` — two-stage release gate (quality / publication).
-- `scripts/` — CI and hook lints (identifier scan, language lint, policy lints).
+## Quickstart (synthetic, no network)
+
+Runs the real pipeline against the built-in mock gateway — the output is
+labeled *generated over synthetic fixtures*:
+
+```sh
+uv sync                  # install (locked); includes the dev group the mock needs
+scripts/setup-hooks.sh   # MANDATORY for contributors: SEC-D5 pre-commit/pre-push hooks
+
+# evaluate refuses to run an unpinned OPA engine — pin the binary you trust:
+export AGENTSPM_OPA_PATH="$HOME/.local/bin/opa"
+export AGENTSPM_OPA_SHA256="$(sha256sum "$AGENTSPM_OPA_PATH" | cut -d' ' -f1)"
+
+uv run agentspm scan --collector mock-gateway   # collect -> validate -> merge -> derive
+uv run agentspm evaluate                        # pinned OPA, 13 tri-state controls
+uv run agentspm report --format md --out report.md   # redacted profile (default)
+```
+
+Also available: `--format json|sarif`, `agentspm export --encrypt
+age:<recipient>` (requires ≥ 2 recipients), and `agentspm doctor` as the
+deployment preflight. To scan your own tenant instead of the mock, follow
+`docs/INTEGRATION.md`.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | pipeline, components, contracts, invariants, evidence & deployment in a regulated entity, exit/fork strategy |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | bring your own tenant/IdP: dedicated app registration, exact minimal scopes, doctor, manual-run rules, adding a collector |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | GDPR position: purpose, art. 6(1)(f)/recital 49 with LIA template, minimization, dual-tier retention, art. 30 record, DPIA screening |
+| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | threats T-01..T-17 with mitigations and status |
+| [docs/CONTROLS.md](docs/CONTROLS.md) | generated control reference (13 controls, framework anchors, all `verify`) |
+| [docs/LANGUAGE.md](docs/LANGUAGE.md) | honest-claims rules (lint-enforced) incl. the fail-closed qualification and the synthetic-fixtures claims rule |
+| [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md) | two-stage release gate: quality (binding even privately) and publication |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | schema-change process (ADR now, RFC from publication) |
+| [docs/adr/](docs/adr/) | architecture decision records |
+
+## Repository layout
+
+- `schema/v0.1/` — JSON Schema 2020-12 contracts (asset graph, findings);
+  shipped inside the wheel. `schema/examples/` — synthetic examples.
+- `policies/v0.1/` — OPA/Rego policy pack: 13 tri-state controls, `opa test`
+  suites, synthetic fixtures, `controls.yaml` anchors, pinned
+  `capabilities.json` without network builtins.
+- `src/agentspm/` — collectors, validator, graph store/merge/derive,
+  evaluate, reporter (+ redaction), CLI.
+- `contracts/gateway/v0.1/` — the gateway posture-read OpenAPI contract
+  (owned here, vendored by consumers with a sha256 pin).
+- `deploy/` — example config + Kubernetes CronJob reference;
+  `Containerfile` — UBI9-minimal image; `scripts/build_release.sh` — wheel +
+  SBOM + checksums.
+- `scripts/` — CI/hook lints (identifier scan, language lint, policy lints).
 
 ## Development
 
@@ -65,5 +108,11 @@ uv sync                  # install (locked)
 scripts/setup-hooks.sh   # MANDATORY: installs pre-commit/pre-push hooks (SEC-D5)
 uv run pytest            # tests
 uv run ruff check .      # lint
-uv run mypy src/         # types
+uv run mypy src/         # types (strict)
 ```
+
+## License
+
+Code and the policy pack are licensed under **Apache-2.0** (see `LICENSE`).
+The final licensing layout (including docs/mappings) is confirmed at the
+publication gate (`docs/RELEASE-GATE.md`, item P8).

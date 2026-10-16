@@ -74,6 +74,16 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # SARIF 2.1.0 $schema URI in the reporter (B8) — the OASIS standards
     # body host, not an organization identifier.
     "oasis-open.org",
+    # Canonical Apache-2.0 license text (LICENSE, B9) references the ASF
+    # license URL — a standards/license host, not an organization identifier.
+    "apache.org",
+    # UBI9 base image registry host in the Containerfile (B10) — product
+    # infrastructure, not an organization identifier.
+    "redhat.com",
+    # Kubernetes recommended-label namespace (app.kubernetes.io/...) in the
+    # CronJob reference manifest (B10) — a label prefix, not a domain of any
+    # organization.
+    "kubernetes.io",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")

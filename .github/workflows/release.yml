@@ -1,0 +1,83 @@
+# agentspm release (B10) — MANUAL ONLY (workflow_dispatch), private phase.
+#
+# Produces: wheel + sdist, CycloneDX SBOM, SHA256SUMS, key-based cosign
+# signatures, and a GitHub Release in this (private) repository. No PyPI, no
+# container registry push in the private phase (FR-D2 / publication gate).
+#
+# Signing is KEY-BASED on purpose while the repository is private: keyless
+# signing would record the project in the public Rekor transparency log
+# (key -> keyless transition is a publication-gate item, docs/RELEASE-GATE.md
+# P4). For the same reason --tlog-upload=false below.
+#
+# Secrets (environment "release", branch-restricted — docs/INTEGRATION.md s.5):
+#   COSIGN_KEY      cosign private key (from `cosign generate-key-pair`;
+#                   this workflow only USES the key, it never generates one)
+#   COSIGN_PASSWORD password of that key
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0-dev.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write # create the GitHub Release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release # scope the signing secrets to this job only (T-15)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: refuse to release from a non-default branch
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "releases are cut from main only (got ${GITHUB_REF_NAME})" >&2
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+
+      - name: build wheel + sdist + SBOM + checksums
+        run: scripts/build_release.sh
+
+      - name: install smoke test — the exact artifact, offline, clean venv
+        run: |
+          uv export --locked --no-emit-project --no-dev \
+            --format requirements.txt -o /tmp/requirements-runtime.txt
+          python3 -m pip download --only-binary :all: \
+            -r /tmp/requirements-runtime.txt -d /tmp/wheelhouse
+          python3 -m venv /tmp/venv-release
+          /tmp/venv-release/bin/pip install --no-index \
+            --find-links /tmp/wheelhouse --find-links dist/ dist/agentspm-*.whl
+          /tmp/venv-release/bin/agentspm --help
+
+      - name: install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: sign artifacts (key-based, no transparency-log upload)
+        env:
+          COSIGN_KEY: ${{ secrets.COSIGN_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          for artifact in dist/*.whl dist/*.tar.gz dist/*.cdx.json dist/SHA256SUMS; do
+            cosign sign-blob --yes --tlog-upload=false \
+              --key env://COSIGN_KEY \
+              --output-signature "${artifact}.sig" \
+              "${artifact}"
+          done
+
+      - name: create GitHub Release (private repo => private release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "${TAG}" dist/* \
+            --target "${GITHUB_SHA}" \
+            --title "agentspm ${TAG}" \
+            --notes "Private-phase release: wheel + sdist, CycloneDX SBOM, SHA256SUMS, key-based cosign signatures (verify: docs/ARCHITECTURE.md, Evidence & deployment). Generated over synthetic fixtures; see docs/LANGUAGE.md for the claims rule."

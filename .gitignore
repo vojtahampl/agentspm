@@ -27,3 +27,6 @@ requirements-audit.txt
 *.sqlite
 *.sqlite3
 *.db
+
+# scan by-products (freshness marker written next to the database)
+*.freshness.json
