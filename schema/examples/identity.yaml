@@ -1,0 +1,19 @@
+# Synthetic example (NFR-D1): UPN on example.com, Entra object id is the
+# documented synthetic GUID (see scripts/identifier_scan.py for the full list).
+kind: Identity
+id: agentspm:identity:contoso:claims-triage-sp
+schema_version: "0.1"
+name: claims-triage service principal
+type: service-principal
+auth_method: oidc-client-credentials
+credential_type: certificate
+rotation_days: 90
+owner: alice.admin@example.com
+permissions:
+  - Application.Read.All
+x-contoso:
+  entra_object_id: 33333333-3333-4333-8333-333333333333
+source:
+  collector: entra
+  collected_at: "2026-10-15T15:45:00Z"
+  raw_ref: servicePrincipals/33333333-3333-4333-8333-333333333333

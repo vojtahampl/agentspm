@@ -1,0 +1,104 @@
+# agentspm CI — every gate is enforcing: NO continue-on-error anywhere.
+# Runs without any gateway checkout or network dependency on it (INV-09 / AK-13).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  OPA_VERSION: "1.21.2"
+  OPA_SHA256: "830ab11f61ffec760b5e19db0d7ad02bf037e13f5ef4d665faeaf17632177527"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: ruff
+        run: uv run ruff check .
+      - name: mypy (strict)
+        run: uv run mypy src/
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: bandit (SAST, enforcing — MEDIUM+ blocks per .vuln-scan-config.yaml)
+        run: uv run bandit -c pyproject.toml -r src scripts --severity-level medium
+      - name: pip-audit (enforcing — exit code gates the job)
+        run: |
+          uv export --locked --no-emit-project --format requirements.txt -o requirements-audit.txt
+          uv run pip-audit -r requirements-audit.txt --no-deps --disable-pip
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: pytest + coverage
+        run: uv run pytest --cov=agentspm --cov-report=term-missing
+
+  schema-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: validate schema examples against the v0.1 schema
+        run: uv run python scripts/validate_examples.py
+
+  opa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download OPA (pinned version + sha256)
+        run: |
+          curl -sSfL -o opa "https://openpolicyagent.org/downloads/v${OPA_VERSION}/opa_linux_amd64_static"
+          echo "${OPA_SHA256}  opa" | sha256sum --check
+          chmod +x opa
+      - name: opa check + opa test (conditional until policies/ lands in B4)
+        run: |
+          if [ -d policies ]; then
+            ./opa check policies/
+            ./opa test policies/ -v
+          else
+            echo "policies/ not present yet (arrives in B4); OPA pin verified."
+          fi
+
+  identifier-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history for the --history scan
+      - name: identifier scan — worktree (NFR-D1)
+        run: python3 scripts/identifier_scan.py
+      - name: identifier scan — full git history (all refs)
+        run: python3 scripts/identifier_scan.py --history
+
+  language-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: language lint (BLOCK outside docs/decisions/)
+        run: python3 scripts/language_lint.py
+
+  policy-lints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: default-pass lint (no-op until policies/ exists)
+        run: python3 scripts/default_pass_lint.py
+      - name: unknown_if lint (no-op until policies/ exists)
+        run: uv run python scripts/unknown_if_lint.py

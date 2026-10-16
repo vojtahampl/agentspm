@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentspm:schema:findings:v0.1",
+  "title": "agentspm finding (policy -> reporter contract, v0.1)",
+  "description": "One finding emitted by the policy stage and consumed by the reporter. Tri-state result: 'unknown' is never scored as 'fail' and is reported separately as coverage. 'evidence' holds the attributes that decided the result; 'source' is the provenance of those attributes — a finding without provenance must never be emitted.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable finding identifier, unique within a scan."
+    },
+    "control_id": {
+      "type": "string",
+      "pattern": "^[A-Z]+-[0-9]{3}$",
+      "description": "Control identifier from the policy pack (e.g. EGRESS-001)."
+    },
+    "subject_id": {
+      "type": "string",
+      "pattern": "^agentspm:(agent|model|tool|skill|datastore|identity|consumer|enforcement):[a-z0-9][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._@-]*$",
+      "description": "URN of the asset the finding is about."
+    },
+    "result": { "enum": ["pass", "fail", "unknown"] },
+    "severity": { "enum": ["high", "medium", "low"] },
+    "evidence": {
+      "type": "object",
+      "description": "Attribute values that decided the result (data only, never secrets)."
+    },
+    "source": {
+      "type": "object",
+      "description": "Provenance of the decisive attributes.",
+      "properties": {
+        "collector": { "type": "string", "minLength": 1 },
+        "collected_at": { "type": "string", "format": "date-time" },
+        "raw_ref": { "type": "string", "minLength": 1 },
+        "trust_class": { "enum": ["attested", "declared"], "default": "declared" }
+      },
+      "required": ["collector", "collected_at", "raw_ref"],
+      "additionalProperties": false
+    },
+    "scan_id": { "type": "string", "minLength": 1 },
+    "policy_pack_version": { "type": "string", "minLength": 1 }
+  },
+  "required": [
+    "id",
+    "control_id",
+    "subject_id",
+    "result",
+    "severity",
+    "evidence",
+    "source",
+    "scan_id",
+    "policy_pack_version"
+  ],
+  "patternProperties": { "^x-[a-z0-9][a-z0-9-]*$": {} },
+  "additionalProperties": false
+}

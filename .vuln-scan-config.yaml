@@ -1,0 +1,55 @@
+# Vulnerability & content scanning configuration — agentspm
+# Derived from the Agent Network template (templates/vuln-scan-config.yaml);
+# thresholds per 04-arch-security "Git Hook Strategy" (SEC-D5).
+#
+# Severity policy:
+#   pre-commit: secrets/identifiers -> BLOCK, language -> WARN
+#   pre-push:   CRITICAL/HIGH CVE -> BLOCK, MEDIUM -> WARN, LOW -> LOG
+#
+# Patterns are written in a self-non-matching form (character class instead of
+# the final literal) so the config itself passes the scan.
+
+pre_commit:
+  block_patterns:
+    secrets:
+      - 'AGE-SECRET-KEY-[0-9A-Z]'
+      - 'BEGIN[[:space:]]+[A-Z ]*PRIVATE[[:space:]]+KEY'
+      - 'gw-[A-Za-z0-9]{8,}'
+      - 'AKIA[0-9A-Z]{16}'
+      - 'ssh-rsa[[:space:]]+AAAA'
+      - '(password|secret|api[_-]?key|token)[[:space:]]*=[[:space:]]*["\x27][^"\x27]{8,}'
+    identifier_scan: scripts/identifier_scan.py   # NFR-D1, BLOCK
+    sensitive_files:
+      - '\.env$'          # .env.example is allowed
+      - '\.pem$'
+      - '\.key$'
+  warn_patterns:
+    language: scripts/language_lint.py            # WARN at commit, BLOCK at push/CI
+  allowlist:
+    - 'tests/fixtures/**'   # only with a `synthetic: true` marker inside the file
+
+pre_push:
+  dependency_audit:
+    tool: pip-audit
+    block_severity: [critical, high]
+    warn_severity: [medium]
+    ignore_severity: [low]
+    # pip-audit does not expose a severity for every advisory; the enforced
+    # policy is therefore a superset: ANY unignored finding blocks the push.
+    ignore: []
+    # ignore entries are documented false positives WITH expiry:
+    # - id: GHSA-xxxx-xxxx-xxxx
+    #   expires: 2027-01-31
+    #   reason: 'why this is a false positive here'
+  sast:
+    tool: bandit
+    block_severity: HIGH
+    warn_severity: MEDIUM
+    scan_paths: [src/, scripts/]
+    exclude_paths: [tests/]
+  opa_lints:            # active once policies/ exists (B4)
+    - scripts/default_pass_lint.py    # default-to-pass is forbidden
+    - scripts/unknown_if_lint.py      # every control declares unknown_if
+
+# Feedback from PenTest network (added by the Orchestrator after HANDOFF B)
+pentest_rules: []

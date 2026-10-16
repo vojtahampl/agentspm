@@ -1,0 +1,29 @@
+# local env & secrets — never commit
+.env
+.env.*
+!.env.example
+
+# evidence store (raw snapshots, full reports) — never commit
+evidence-store/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+
+# tooling caches & local reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+.vuln-scan-reports/
+requirements-audit.txt
+
+# local databases (the SQLite store is an evidence artifact, not source)
+*.sqlite
+*.sqlite3
+*.db

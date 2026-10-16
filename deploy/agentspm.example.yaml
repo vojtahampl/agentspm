@@ -1,0 +1,41 @@
+# agentspm example configuration — tenant-agnostic (FR-D5).
+# Secrets and tenant identity come EXCLUSIVELY from environment variables
+# (see .env.example); this file never contains real values.
+# ${VAR} references are resolved from the environment at load time.
+
+collectors:
+  entra:
+    enabled: false # enable after creating a dedicated app registration (SEC-D3)
+    tenant_id: ${AGENTSPM_TENANT_ID}
+    client_id: ${AGENTSPM_CLIENT_ID}
+    client_certificate_path: ${AGENTSPM_CLIENT_CERT_PATH}
+    # Read-only application permissions only (Application.Read.All;
+    # DelegatedPermissionGrant.Read.All only when consent grants are in scope).
+    # Directory.Read.All is forbidden. Full integration guide: docs/INTEGRATION.md (B9).
+  gitrepo:
+    enabled: false
+    base_url: https://gitlab.example.com # your GitLab/GitHub instance
+    token_env: AGENTSPM_GITREPO_TOKEN # read-only token, expiry <= 90 days
+    groups:
+      - ai
+  gateway:
+    enabled: false
+    base_url: https://gateway.example.com
+    client_id: ${AGENTSPM_CLIENT_ID} # OIDC client credentials, posture-reader role
+
+# Raw snapshots and full reports live here; keep it on an encrypted volume.
+evidence_store: ${AGENTSPM_EVIDENCE_STORE}
+
+retention:
+  # Built-in defaults (data minimization): both tiers 90 days.
+  # The ACTIVE retention is always printed in the report header.
+  raw_days: 90
+  redacted_days: 90
+  # Recommended profile for regulated entities — uncomment DELIBERATELY; the
+  # tool never makes this regulatory decision for you (K-1 decision):
+  # redacted_days: 1095   # >= your audit cycle, typically 2-3 years
+
+report:
+  # 'redacted' is the only default: pseudonymized, safe for Git/ServiceNow/SIEM.
+  # 'full' output never leaves the evidence store.
+  profile: redacted

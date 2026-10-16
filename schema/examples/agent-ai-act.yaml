@@ -1,0 +1,40 @@
+# Synthetic example (NFR-D1) with the optional, DECLARED-ONLY ai_act core block.
+# The block is written by a human, never by a collector; merge never overwrites it.
+# Null attributes demonstrate the 'unknown, never a guess' rule (owner unknown here
+# would make INV-001 emit 'unknown', not 'fail').
+kind: Agent
+id: agentspm:agent:contoso:hr-screening
+schema_version: "0.1"
+name: HR screening assistant
+owner: null
+team: team-hr
+lifecycle: prod
+framework: semantic-kernel
+runtime:
+  platform: openshift
+  namespace: ai-hr
+  image: registry.example.com/ai/hr-screening:0.9.0
+publisher:
+  type: internal
+  repo: gitlab.example.com/ai/hr-screening
+  commit: 77aa21c
+  signature: null
+last_seen: null
+controls:
+  human_in_loop: null
+  audit_sink: siem
+  dlp_profile: gw-default
+edges:
+  runs_as: agentspm:identity:contoso:hr-screening-sp
+  uses_model:
+    - agentspm:model:contoso:azure-gpt5-sweden
+  reads:
+    - agentspm:datastore:contoso:hr-candidates
+  routed_via: agentspm:enforcement:contoso:llm-gateway
+ai_act:
+  risk_category: high
+  role: deployer
+source:
+  collector: gitrepo
+  collected_at: "2026-10-15T16:05:00Z"
+  raw_ref: repos/ai/hr-screening/agents/hr-screening.yaml

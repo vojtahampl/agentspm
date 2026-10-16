@@ -1,0 +1,28 @@
+# Synthetic example (NFR-D1): an MCP server is a Tool with type=mcp.
+kind: Tool
+id: agentspm:tool:contoso:servicenow-mcp
+schema_version: "0.1"
+name: ServiceNow MCP server
+type: mcp
+endpoint: https://mcp.example.com/servicenow
+scopes: [incident.read, incident.write]
+publisher:
+  type: internal
+  repo: gitlab.example.com/ai/servicenow-mcp
+  commit: 9c0ffee
+  signature: cosign
+signature: cosign
+version: "1.2.0"
+registry: registry.example.com/mcp
+egress_domains:
+  - servicenow.example.com
+exposed_tools:
+  - incident_create
+  - incident_read
+edges:
+  writes:
+    - agentspm:datastore:contoso:servicenow-incidents
+source:
+  collector: gitrepo
+  collected_at: "2026-10-15T16:00:00Z"
+  raw_ref: repos/ai/servicenow-mcp/.mcp.json

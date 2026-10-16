@@ -1,0 +1,16 @@
+# Synthetic example (NFR-D1). region and hosting MUST be present on a Model —
+# EGRESS/DATA controls depend on them; null would mean unknown -> 'unknown' findings.
+kind: Model
+id: agentspm:model:contoso:azure-gpt5-sweden
+schema_version: "0.1"
+name: azure-gpt5-sweden
+provider: azure-openai
+deployment: gpt-5
+region: swedencentral
+hosting: saas
+data_residency: EU
+aibom_ref: null
+source:
+  collector: gateway
+  collected_at: "2026-10-15T17:20:00Z"
+  raw_ref: inventory/models/azure-gpt5-sweden

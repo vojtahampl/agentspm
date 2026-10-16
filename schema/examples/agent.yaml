@@ -1,0 +1,45 @@
+# Synthetic example (NFR-D1): 'contoso' org, example.com infrastructure only.
+# Convention: quote timestamps so YAML keeps them as strings (schema expects RFC 3339 strings).
+kind: Agent
+id: agentspm:agent:contoso:claims-triage
+schema_version: "0.1"
+name: Claims triage
+owner: team-claims
+team: team-claims
+lifecycle: prod
+framework: langgraph
+runtime:
+  platform: openshift
+  namespace: ai-claims
+  image: registry.example.com/ai/claims:1.4.2
+publisher:
+  type: internal
+  repo: gitlab.example.com/ai/claims-agent
+  commit: ab12f9
+  signature: cosign
+last_seen: "2026-10-15T17:20:00Z"
+controls:
+  human_in_loop: write-actions
+  audit_sink: siem
+  dlp_profile: gw-default
+edges:
+  runs_as: agentspm:identity:contoso:claims-triage-sp
+  uses_model:
+    - agentspm:model:contoso:azure-gpt5-sweden
+  invokes:
+    - tool: agentspm:tool:contoso:servicenow-mcp
+      scopes: [incident.read, incident.write]
+  loads:
+    - "agentspm:skill:contoso:claims-playbook@3f1a"
+  reads:
+    - agentspm:datastore:contoso:claims-core
+  writes:
+    - agentspm:datastore:contoso:servicenow-incidents
+  consumed_by:
+    - agentspm:consumer:contoso:group-claims-handlers
+  routed_via: agentspm:enforcement:contoso:llm-gateway
+source:
+  collector: gateway
+  collected_at: "2026-10-15T17:20:00Z"
+  raw_ref: inventory/agents/claims-triage
+  trust_class: attested
