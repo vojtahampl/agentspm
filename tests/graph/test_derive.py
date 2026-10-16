@@ -1,0 +1,186 @@
+"""Derive stage (TC-11, DATA-002/EGRESS-001 inputs): events -> derived state.
+
+The hard invariant: a new Agent node NEVER appears from events — unknown
+agent ids become shadow-agent policy input, not graph nodes (EGRESS-001).
+"""
+
+from __future__ import annotations
+
+from agentspm.graph import CollectorBatch, derive, merge_batch
+from agentspm.graph.derive import SHADOW_AGENTS_META
+from agentspm.graph.store import DERIVE_COLLECTOR
+from agentspm.validate import DocumentValidator
+
+from .conftest import (
+    AGENT_A,
+    AGENT_B,
+    AGENT_C,
+    DS_INTERNAL,
+    DS_PERSONAL,
+    ENFORCEMENT,
+    MODEL_M,
+    T1,
+    datastore,
+    enforcement_doc,
+    make_doc,
+    model_doc,
+    source,
+)
+
+SHADOW = "agentspm:agent:contoso:unregistered-notetaker"
+
+
+def _event(agent, *, time="2026-10-15T17:00:00Z", model=None, enforcement=None):
+    return {
+        "time": time,
+        "class_uid": 6003,
+        "category_uid": 6,
+        "activity_name": "model_invocation",
+        "agent_id": agent,
+        "model_id": model,
+        "tool_id": None,
+        "enforcement_id": enforcement,
+        "decision": "allow",
+    }
+
+
+def _seed(store):
+    """agent-a --delegates_to--> agent-b --delegates_to--> agent-c."""
+    docs = [
+        make_doc(
+            edges={
+                "reads": [DS_PERSONAL],
+                "delegates_to": [AGENT_B],
+                "routed_via": ENFORCEMENT,
+            }
+        ),
+        make_doc(
+            id=AGENT_B,
+            name="Agent B",
+            source=source("gateway", T1, "attested", "inventory/agents/agent-b"),
+            edges={"writes": [DS_INTERNAL], "delegates_to": [AGENT_C]},
+        ),
+        make_doc(
+            id=AGENT_C,
+            name="Agent C",
+            source=source("gateway", T1, "attested", "inventory/agents/agent-c"),
+        ),
+        model_doc(),
+        datastore(DS_PERSONAL, "personal"),
+        datastore(DS_INTERNAL, "internal"),
+        enforcement_doc(),
+    ]
+    merge_batch(store, CollectorBatch("gateway", docs))
+
+
+def test_new_agent_node_never_appears_from_events(store):
+    """TC-11 / EGRESS-001: unknown agent -> shadow list, NEVER a node."""
+    _seed(store)
+    before = [doc["id"] for doc in store.list_assets()]
+    result = derive(store, [_event(SHADOW, model=MODEL_M, enforcement=ENFORCEMENT)])
+
+    assert [doc["id"] for doc in store.list_assets()] == before
+    assert result.shadow_agent_ids == (SHADOW,)
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+    # And nothing was derived FOR the shadow id either.
+    assert store.list_edges(src=SHADOW) == []
+
+
+def test_last_seen_and_uses_model_derived_from_events(store):
+    _seed(store)
+    events = [
+        _event(AGENT_A, time="2026-10-15T17:05:00Z", model=MODEL_M),
+        _event(AGENT_A, time="2026-10-15T17:09:00Z", model=MODEL_M),
+    ]
+    result = derive(store, events)
+
+    doc = store.get_asset(AGENT_A)
+    assert doc["last_seen"] == "2026-10-15T17:09:00Z"
+    assert MODEL_M in doc["edges"]["uses_model"]
+    assert result.derived_uses_model == ((AGENT_A, MODEL_M),)
+    rows = store.list_edges(src=AGENT_A, type="uses_model")
+    assert [(r.dst, r.source_collector) for r in rows] == [(MODEL_M, DERIVE_COLLECTOR)]
+
+    provenance = {p.attr: p for p in store.provenance_for(AGENT_A)}
+    assert provenance["last_seen"].collector == DERIVE_COLLECTOR
+    assert provenance["last_seen"].trust_class == "attested"
+    assert provenance["last_seen"].raw_ref == "posture/events"
+
+
+def test_routed_via_is_confirmed_from_events(store):
+    _seed(store)
+    derive(store, [_event(AGENT_A, enforcement=ENFORCEMENT)])
+    block = store.get_asset(AGENT_A)["x-derived"]
+    assert block["routed_via_observed"] == [ENFORCEMENT]
+    assert block["routed_via_confirmed"] is True
+
+    # Observed routing without a declared routed_via: observed only, no claim.
+    derive(store, [_event(AGENT_B, enforcement=ENFORCEMENT)])
+    block_b = store.get_asset(AGENT_B)["x-derived"]
+    assert block_b["routed_via_observed"] == [ENFORCEMENT]
+    assert "routed_via_confirmed" not in block_b
+
+
+def test_delegates_to_transitive_closure(store):
+    _seed(store)
+    result = derive(store)
+    assert set(result.closure_edges) == {
+        (AGENT_A, AGENT_B),
+        (AGENT_A, AGENT_C),
+        (AGENT_B, AGENT_C),
+    }
+    assert store.get_asset(AGENT_A)["x-derived"]["delegates_to_closure"] == [
+        AGENT_B,
+        AGENT_C,
+    ]
+    rows = store.list_edges(type="delegates_to_closure")
+    assert all(row.source_collector == DERIVE_COLLECTOR for row in rows)
+    assert len(rows) == 3
+
+
+def test_closure_is_cycle_safe(store):
+    docs = [
+        make_doc(edges={"delegates_to": [AGENT_B]}),
+        make_doc(
+            id=AGENT_B,
+            source=source("gateway", T1, "attested", "inventory/agents/agent-b"),
+            edges={"delegates_to": [AGENT_A]},
+        ),
+    ]
+    merge_batch(store, CollectorBatch("gateway", docs))
+    result = derive(store)
+    assert set(result.closure_edges) == {(AGENT_A, AGENT_B), (AGENT_B, AGENT_A)}
+
+
+def test_classification_propagates_over_reads_writes_and_delegation(store):
+    """DATA-002 input: the delegate handles the delegator's data."""
+    _seed(store)
+    derive(store)
+
+    a = store.get_asset(AGENT_A)["x-derived"]
+    assert a["data_classifications"] == ["personal"]
+    assert a["max_data_classification"] == "personal"
+
+    # agent-b: own writes (internal) + inherited from delegator agent-a.
+    b = store.get_asset(AGENT_B)["x-derived"]
+    assert b["data_classifications"] == ["internal", "personal"]
+    assert b["max_data_classification"] == "personal"
+
+    # agent-c: nothing direct, everything inherited through the closure.
+    c = store.get_asset(AGENT_C)["x-derived"]
+    assert c["data_classifications"] == ["internal", "personal"]
+
+
+def test_derive_is_idempotent_and_docs_stay_schema_valid(store):
+    _seed(store)
+    events = [_event(AGENT_A, model=MODEL_M, enforcement=ENFORCEMENT), _event(SHADOW)]
+    first = derive(store, events)
+    second = derive(store, events)
+    assert first.graph_hash == second.graph_hash
+    assert len(store.list_edges(type="uses_model")) == len(
+        {(r.src, r.dst) for r in store.list_edges(type="uses_model")}
+    )
+    validator = DocumentValidator()
+    for doc in store.list_assets():
+        assert validator.validate_asset(doc, collector="derive", raw_ref="t") is not None
+    assert validator.dropped_total == 0

@@ -27,6 +27,8 @@ dependencies = [
   "sqlmodel>=0.0.21",
   "structlog>=24.1",
   "pyyaml>=6.0",
+  "pyjwt>=2.8",
+  "cryptography>=43",
 ]
 
 [dependency-groups]
@@ -39,6 +41,9 @@ dev = [
   "pip-audit>=2.7",
   "types-pyyaml>=6.0",
   "types-jsonschema>=4.21",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "openapi-core>=0.19",
 ]
 
 [build-system]
@@ -59,6 +64,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency-injection defaults (mock gateway, test infrastructure).
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.mypy]
 python_version = "3.12"
