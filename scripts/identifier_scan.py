@@ -66,6 +66,11 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     "json-schema.org",
     "github.com",
     "githubusercontent.com",
+    # Microsoft Graph / Entra token endpoints: tenant-agnostic service
+    # infrastructure used by the entra collector (B7), never a tenant
+    # identifier. Tenant/client IDs themselves stay GUID-gated above.
+    "microsoft.com",
+    "microsoftonline.com",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")

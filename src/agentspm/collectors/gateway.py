@@ -1,0 +1,340 @@
+"""Gateway posture collector over ``contracts/gateway/v0.1/openapi.yaml``.
+
+The only counterparty inside this repo is the FastAPI mock
+(:mod:`agentspm.mockgw`) — contract conformance against the mock is NOT proof
+of interoperability with a live gateway (ASSUM-05).
+
+Behavior:
+
+* **Inventory** (``GET /posture/inventory``): cursor pagination; the first
+  page's strong ETag is persisted in the collector state and replayed via
+  ``If-None-Match`` — a 304 means "snapshot unchanged", the runner then skips
+  the merge and the previous snapshot simply stays current.
+* **Events** (``GET /posture/events?since=``): JSONL whose every event MUST
+  carry non-null ``record_hash``/``prev_hash`` — a batch with a null/missing
+  hash or a non-recomputing chain is REJECTED with a warning (never
+  ingested), via :mod:`agentspm.gwverify`. Tail truncation against the last
+  accepted record hash is likewise rejected. Verified events are handed to
+  the derive stage; a new Agent node NEVER arises from events (EGRESS-001).
+* **Auth**: OIDC client credentials with the ``posture-reader`` scope; the
+  client secret comes from the environment. A ``token_provider`` is
+  injectable (tests mint mock tokens directly).
+* **Trust**: inventory documents arrive with the gateway's own ``source``
+  block (``trust_class: attested`` for gateway-attested state) and are passed
+  through validation unmodified — the collector never upgrades trust. The
+  ``downgrade_to_declared`` switch implements SEC-D2: until the live
+  gateway's audit-chain gaps (O-02) are fixed, a deployment can force all
+  gateway data to ``declared`` so INV-08 precedence does not overvalue it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+import structlog
+
+from agentspm.collectors.base import (
+    CollectorConfigError,
+    CollectorError,
+    CollectResult,
+    HttpSettings,
+    SharedHttpClient,
+    dedupe_documents,
+    register_collector,
+    require_str,
+)
+from agentspm.gwverify import (
+    EVENT_CHAIN_GENESIS,
+    EventChainError,
+    detect_tail_truncation,
+    parse_event_lines,
+    verify_event_chain,
+)
+from agentspm.models import AssetDocument
+from agentspm.validate import DocumentValidator
+
+log = structlog.get_logger(__name__)
+
+COLLECTOR_NAME = "gateway"
+EPOCH_SINCE = "1970-01-01T00:00:00Z"
+
+STATE_INVENTORY_ETAG = "inventory_etag"
+STATE_EVENTS_SINCE = "events_since"
+STATE_EVENTS_TAIL = "events_tail_hash"
+
+
+@dataclass(frozen=True)
+class GatewaySettings:
+    base_url: str
+    client_id: str | None = None
+    token_url: str | None = None
+    client_secret: str | None = None
+    scope: str = "posture-reader"
+    page_limit: int = 100
+    downgrade_to_declared: bool = False  # SEC-D2 switch
+
+    @classmethod
+    def from_config(
+        cls, config: Mapping[str, Any], env: Mapping[str, str]
+    ) -> GatewaySettings:
+        secret_env = str(
+            config.get("client_secret_env") or "AGENTSPM_GATEWAY_CLIENT_SECRET"
+        )
+        return cls(
+            base_url=require_str(config, "base_url", collector=COLLECTOR_NAME).rstrip("/"),
+            client_id=str(config["client_id"]) if config.get("client_id") else None,
+            token_url=str(config["token_url"]) if config.get("token_url") else None,
+            client_secret=env.get(secret_env) or None,
+            scope=str(config.get("scope") or "posture-reader"),
+            page_limit=int(config.get("page_limit", 100)),
+            downgrade_to_declared=bool(config.get("downgrade_to_declared", False)),
+        )
+
+
+class ClientCredentialsTokenProvider:
+    """OIDC client-credentials token fetch (posture-reader scope)."""
+
+    def __init__(self, http: SharedHttpClient, settings: GatewaySettings) -> None:
+        if not settings.token_url or not settings.client_id:
+            raise CollectorConfigError(
+                "gateway: token_url and client_id are required for the OIDC "
+                "client-credentials flow (or inject a token_provider)"
+            )
+        if not settings.client_secret:
+            raise CollectorConfigError(
+                "gateway: client secret missing (set the configured "
+                "client_secret_env variable)"
+            )
+        self._http = http
+        self._settings = settings
+
+    def __call__(self) -> str:
+        settings = self._settings
+        assert settings.token_url is not None and settings.client_id is not None
+        assert settings.client_secret is not None
+        response = self._http.post_form(
+            settings.token_url,
+            data={
+                "grant_type": "client_credentials",
+                "client_id": settings.client_id,
+                "client_secret": settings.client_secret,
+                "scope": settings.scope,
+            },
+        )
+        if response.status_code != 200:
+            raise CollectorError(
+                f"gateway: token endpoint returned {response.status_code}"
+            )
+        token = response.json().get("access_token")
+        if not isinstance(token, str) or not token:
+            raise CollectorError("gateway: token response carries no access_token")
+        return token
+
+
+class GatewayCollector:
+    """Attested posture feed: inventory snapshot + hash-chained events."""
+
+    name = COLLECTOR_NAME
+
+    def __init__(
+        self,
+        settings: GatewaySettings,
+        *,
+        http_settings: HttpSettings | None = None,
+        transport: httpx.BaseTransport | None = None,
+        validator: DocumentValidator | None = None,
+        token_provider: Callable[[], str] | None = None,
+        sleep: Callable[[float], None] | None = None,
+        rng: Callable[[], float] | None = None,
+    ) -> None:
+        self._settings = settings
+        self._http = SharedHttpClient(
+            http_settings if http_settings is not None else HttpSettings.from_env(),
+            base_url=settings.base_url,
+            transport=transport,
+            sleep=sleep,
+            rng=rng,
+        )
+        self._validator = validator if validator is not None else DocumentValidator()
+        self._token_provider = (
+            token_provider
+            if token_provider is not None
+            else ClientCredentialsTokenProvider(self._http, settings)
+        )
+
+    # -- inventory ----------------------------------------------------------------
+
+    def _fetch_inventory(
+        self, headers: Mapping[str, str], etag: str | None
+    ) -> tuple[list[dict[str, Any]] | None, str | None]:
+        """Returns ``(documents, new_etag)``; documents ``None`` on 304."""
+        first_headers = dict(headers)
+        if etag:
+            first_headers["If-None-Match"] = etag
+        params: dict[str, Any] = {"limit": self._settings.page_limit}
+        response = self._http.get(
+            "/posture/inventory", headers=first_headers, params=params
+        )
+        if response.status_code == 304:
+            return None, response.headers.get("ETag", etag)
+        if response.status_code != 200:
+            raise CollectorError(
+                f"gateway: /posture/inventory returned {response.status_code}"
+            )
+        new_etag = response.headers.get("ETag")
+        page = response.json()
+        items: list[dict[str, Any]] = list(page.get("items", []))
+        cursor = page.get("next_cursor")
+        while cursor:
+            response = self._http.get(
+                "/posture/inventory",
+                headers=headers,
+                params={"limit": self._settings.page_limit, "cursor": cursor},
+            )
+            if response.status_code != 200:
+                raise CollectorError(
+                    f"gateway: inventory page returned {response.status_code}"
+                )
+            page = response.json()
+            items.extend(page.get("items", []))
+            cursor = page.get("next_cursor")
+        return items, new_etag
+
+    # -- events -------------------------------------------------------------------
+
+    def _fetch_events(
+        self,
+        headers: Mapping[str, str],
+        since: str,
+        stored_tail: str | None,
+    ) -> tuple[tuple[Mapping[str, Any], ...], str | None, str | None, str | None]:
+        """Returns ``(events, new_tail, new_since, warning)``.
+
+        A batch that violates the hash-chain contract (null/missing hash,
+        broken link, non-recomputing hash, tail truncation) is REJECTED as a
+        whole: no event is ingested and the stored chain position does not
+        advance (the warning records why).
+        """
+        response = self._http.get(
+            "/posture/events", headers=headers, params={"since": since}
+        )
+        if response.status_code != 200:
+            return (), None, None, (
+                f"/posture/events returned {response.status_code}; batch skipped"
+            )
+        try:
+            events = parse_event_lines(response.text.splitlines())
+        except (EventChainError, ValueError) as exc:
+            warning = f"event stream unparseable, batch rejected: {exc}"
+            log.warning("gateway_events_rejected", reason=warning)
+            return (), None, None, warning
+        if not events:
+            return (), None, None, None
+        if stored_tail and detect_tail_truncation(events, stored_tail):
+            warning = (
+                "tail truncation detected: the last accepted record hash vanished "
+                "from the stream; batch rejected"
+            )
+            log.warning("gateway_events_rejected", reason=warning)
+            return (), None, None, warning
+        first_prev = events[0].get("prev_hash")
+        expected_prev: str | None = None
+        if stored_tail and first_prev == stored_tail:
+            expected_prev = stored_tail
+        elif first_prev == EVENT_CHAIN_GENESIS:
+            expected_prev = EVENT_CHAIN_GENESIS
+        try:
+            tail = verify_event_chain(events, expected_prev=expected_prev)
+        except EventChainError as exc:
+            warning = f"event chain verification failed, batch rejected: {exc}"
+            log.warning("gateway_events_rejected", reason=warning)
+            return (), None, None, warning
+        new_since = max(str(event.get("time", "")) for event in events) or None
+        return tuple(events), tail, new_since, None
+
+    # -- collect ------------------------------------------------------------------
+
+    def collect(self, state: Mapping[str, Any] | None = None) -> CollectResult:
+        previous = dict(state) if state else {}
+        warnings: list[str] = []
+        try:
+            token = self._token_provider()
+        except (CollectorError, CollectorConfigError, httpx.HTTPError, OSError) as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            log.warning("gateway_collect_partial", reason=reason)
+            return CollectResult(collector=self.name, complete=False, reason=reason)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        try:
+            items, new_etag = self._fetch_inventory(
+                headers, previous.get(STATE_INVENTORY_ETAG)
+            )
+        except (CollectorError, httpx.HTTPError) as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            log.warning("gateway_collect_partial", reason=reason)
+            return CollectResult(
+                collector=self.name, complete=False, reason=reason, state=previous
+            )
+
+        events, new_tail, new_since, event_warning = self._fetch_events(
+            headers,
+            str(previous.get(STATE_EVENTS_SINCE) or EPOCH_SINCE),
+            previous.get(STATE_EVENTS_TAIL),
+        )
+        if event_warning:
+            warnings.append(event_warning)
+
+        new_state: dict[str, Any] = dict(previous)
+        if new_etag:
+            new_state[STATE_INVENTORY_ETAG] = new_etag
+        if new_tail:
+            new_state[STATE_EVENTS_TAIL] = new_tail
+        if new_since:
+            new_state[STATE_EVENTS_SINCE] = new_since
+
+        if items is None:  # 304 — previous snapshot is current; skip the merge
+            log.info("gateway_inventory_unchanged", etag=new_etag)
+            return CollectResult(
+                collector=self.name,
+                unchanged=True,
+                events=events,
+                state=new_state,
+                warnings=tuple(warnings),
+            )
+
+        validated: list[AssetDocument] = []
+        for item in items:
+            if self._settings.downgrade_to_declared and isinstance(
+                item.get("source"), dict
+            ):
+                item = dict(item)
+                item["source"] = {**item["source"], "trust_class": "declared"}
+            raw_ref = str((item.get("source") or {}).get("raw_ref", "<inventory>"))
+            model = self._validator.validate_asset(
+                item, collector=self.name, raw_ref=raw_ref
+            )
+            if model is not None:
+                validated.append(model)
+        documents, dedupe_warnings = dedupe_documents(validated)
+        return CollectResult(
+            collector=self.name,
+            documents=documents,
+            complete=True,
+            events=events,
+            state=new_state,
+            dropped=self._validator.dropped_by_collector.get(self.name, 0),
+            warnings=tuple(warnings) + dedupe_warnings,
+        )
+
+
+@register_collector(COLLECTOR_NAME)
+def _gateway_factory(
+    config: Mapping[str, Any], env: Mapping[str, str]
+) -> GatewayCollector:
+    return GatewayCollector(
+        GatewaySettings.from_config(config, env),
+        http_settings=HttpSettings.from_env(env),
+    )

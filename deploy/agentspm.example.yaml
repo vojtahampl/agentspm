@@ -9,19 +9,48 @@ collectors:
     tenant_id: ${AGENTSPM_TENANT_ID}
     client_id: ${AGENTSPM_CLIENT_ID}
     client_certificate_path: ${AGENTSPM_CLIENT_CERT_PATH}
+    # Secret FALLBACK: name of the env variable holding the client secret;
+    # used only when no certificate path is set (the collector logs a WARN).
+    client_secret_env: AGENTSPM_CLIENT_SECRET
+    # URN org segment for generated asset ids (agentspm:<type>:<org>:<name>).
+    org: ${AGENTSPM_ORG}
+    # Graph endpoints — override for sovereign clouds; defaults shown.
+    graph_base_url: https://graph.microsoft.com
+    authority: https://login.microsoftonline.com
+    # Delegated consent grants need DelegatedPermissionGrant.Read.All; keep
+    # this off unless grants are explicitly in scope (SEC-D3).
+    include_grants: false
     # Read-only application permissions only (Application.Read.All;
     # DelegatedPermissionGrant.Read.All only when consent grants are in scope).
     # Directory.Read.All is forbidden. Full integration guide: docs/INTEGRATION.md (B9).
   gitrepo:
     enabled: false
-    base_url: https://gitlab.example.com # your GitLab/GitHub instance
+    provider: gitlab # github | gitlab
+    # GitHub: https://api.github.com (or your GHE API root); GitLab: instance root.
+    base_url: https://gitlab.example.com
     token_env: AGENTSPM_GITREPO_TOKEN # read-only token, expiry <= 90 days
-    groups:
-      - ai
+    org: ${AGENTSPM_ORG}
+    # Repositories to inventory ("owner/name" on GitHub, full project path on
+    # GitLab). Listing is tree+raw API only — never a clone (ASSUM-03).
+    repos:
+      - ai/agents-monorepo
+    # ref: main            # omit to use each repository's default branch
+    # Parsing limits (yaml.safe_load only; oversize/unparseable files are
+    # skipped/dropped and logged, never repaired):
+    max_file_bytes: 1048576 # 1 MiB per file
+    max_files_per_repo: 200
   gateway:
     enabled: false
     base_url: https://gateway.example.com
-    client_id: ${AGENTSPM_CLIENT_ID} # OIDC client credentials, posture-reader role
+    # OIDC client credentials with the posture-reader scope:
+    client_id: ${AGENTSPM_CLIENT_ID}
+    token_url: https://login.example.com/oauth2/token
+    client_secret_env: AGENTSPM_GATEWAY_CLIENT_SECRET
+    scope: posture-reader
+    page_limit: 100
+    # SEC-D2: until the live gateway's audit-chain gaps (O-02) are fixed,
+    # force gateway data to trust_class=declared (INV-08 precedence off):
+    downgrade_to_declared: false
 
 # Raw snapshots and full reports live here; keep it on an encrypted volume.
 evidence_store: ${AGENTSPM_EVIDENCE_STORE}
