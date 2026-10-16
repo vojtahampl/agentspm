@@ -21,7 +21,12 @@ from typing import Any, Literal
 
 import structlog
 
-from agentspm.collectors import entra, gateway, gitrepo  # noqa: F401  (registration)
+from agentspm.collectors import (  # noqa: F401  (registration)
+    entra,
+    gateway,
+    gitrepo,
+    mock_gateway,
+)
 from agentspm.collectors.base import (
     STATE_META_PREFIX,
     Collector,

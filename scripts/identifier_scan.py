@@ -71,6 +71,9 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # identifier. Tenant/client IDs themselves stay GUID-gated above.
     "microsoft.com",
     "microsoftonline.com",
+    # SARIF 2.1.0 $schema URI in the reporter (B8) — the OASIS standards
+    # body host, not an organization identifier.
+    "oasis-open.org",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")

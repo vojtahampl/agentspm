@@ -220,6 +220,12 @@ class GraphStore:
             statement = select(ContributionRow.asset_id).distinct()
             return sorted(session.exec(statement))
 
+    def collectors_with_contributions(self) -> list[str]:
+        """Collector names that currently contribute to the graph."""
+        with self.session() as session:
+            statement = select(ContributionRow.collector).distinct()
+            return sorted(session.exec(statement))
+
     def replace_collector_contributions(
         self, collector: str, rows: Sequence[ContributionRow]
     ) -> None:
@@ -298,6 +304,14 @@ class GraphStore:
             session.commit()
 
     # -- findings ---------------------------------------------------------------
+
+    def replace_findings(self, rows: Sequence[FindingRow]) -> None:
+        """Replace the findings of the previous evaluation (one transaction)."""
+        with self.session() as session:
+            session.exec(delete(FindingRow))
+            for row in rows:
+                session.add(row)
+            session.commit()
 
     def add_findings(self, rows: Iterable[FindingRow]) -> None:
         with self.session() as session:

@@ -55,6 +55,42 @@ collectors:
 # Raw snapshots and full reports live here; keep it on an encrypted volume.
 evidence_store: ${AGENTSPM_EVIDENCE_STORE}
 
+# SQLite graph database written by `agentspm scan` (CLI --db / AGENTSPM_DB win).
+database: agentspm.sqlite
+
+opa:
+  # Binary resolution order: AGENTSPM_OPA_PATH, this key, PATH lookup.
+  # path: /usr/local/bin/opa
+  # sha256 pin of the binary — `agentspm evaluate` ALWAYS verifies it and
+  # refuses to run an unpinned or mismatching engine (INV-07):
+  sha256: ${AGENTSPM_OPA_SHA256}
+
+# Policy pack location override (default: ./policies/v0.1 or the packaged
+# checkout layout); evaluate always passes the pack's capabilities.json.
+# policies_dir: policies/v0.1
+
+# Deployment values the evaluate stage injects as data.config (tri-state:
+# a missing allowlist makes the dependent controls report "unknown", never
+# "fail" — INV-02):
+policy_input:
+  # registry_allowlist:
+  #   - registry.example.com/mcp
+  # audit_sink_allowlist:
+  #   - siem
+
+export:
+  # age recipients for `agentspm export`; the export (and doctor) refuse
+  # fewer than 2 so a single lost key cannot strand the evidence snapshot.
+  age_recipients: []
+  #   - age1qexampleexampleexampleexampleexampleexampleexampleexampleq
+  #   - age1qexampleexampleexampleexampleexampleexampleexampleexample2
+
+# Credential metadata for `agentspm doctor` expiry checks (metadata only —
+# never the credential values themselves): fail when expired, warn < 30 days.
+credentials: []
+#  - name: entra-client-certificate
+#    not_after: "2027-01-31T00:00:00Z"
+
 retention:
   # Built-in defaults (data minimization): both tiers 90 days.
   # The ACTIVE retention is always printed in the report header.
@@ -68,3 +104,5 @@ report:
   # 'redacted' is the only default: pseudonymized, safe for Git/ServiceNow/SIEM.
   # 'full' output never leaves the evidence store.
   profile: redacted
+  # Document classification label printed in every report header.
+  classification: internal
