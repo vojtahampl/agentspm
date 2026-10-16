@@ -1,0 +1,56 @@
+# Synthetic tri-state fixtures for ID-002 (write scope needs human-in-loop).
+id_002:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-id002-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id002-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          human_in_loop: write-actions
+        edges:
+          invokes:
+            - tool: agentspm:tool:contoso:fx-ticketing
+              scopes: [incident.read, incident.write]
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id002-pass
+          trust_class: attested
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-id002-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id002-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          human_in_loop: ""
+        edges:
+          invokes:
+            - tool: agentspm:tool:contoso:fx-ticketing
+              scopes: [incident.read, incident.write]
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id002-fail
+          trust_class: attested
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-id002-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id002-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          human_in_loop: null
+        edges:
+          invokes:
+            - tool: agentspm:tool:contoso:fx-ticketing
+              scopes: [incident.read, incident.write]
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id002-unknown
+          trust_class: attested

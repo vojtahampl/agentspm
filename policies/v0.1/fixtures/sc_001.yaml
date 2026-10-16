@@ -1,0 +1,43 @@
+# Synthetic tri-state fixtures for SC-001 (tools from an allowlisted registry,
+# signed). The shared config (registry_allowlist: [registry.example.com/mcp])
+# is applied by the tests.
+sc_001:
+  pass_case:
+    assets:
+      agentspm:tool:contoso:fx-sc001-pass:
+        kind: Tool
+        id: agentspm:tool:contoso:fx-sc001-pass
+        schema_version: "0.1"
+        type: mcp
+        registry: registry.example.com/mcp
+        signature: cosign
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-sc001/.mcp.json
+  fail_case:
+    assets:
+      agentspm:tool:contoso:fx-sc001-fail:
+        kind: Tool
+        id: agentspm:tool:contoso:fx-sc001-fail
+        schema_version: "0.1"
+        type: mcp
+        registry: registry.example.net/unlisted
+        signature: cosign
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-sc001/.mcp-fail.json
+  unknown_case:
+    assets:
+      agentspm:tool:contoso:fx-sc001-unknown:
+        kind: Tool
+        id: agentspm:tool:contoso:fx-sc001-unknown
+        schema_version: "0.1"
+        type: mcp
+        registry: null
+        signature: cosign
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-sc001/.mcp-unknown.json

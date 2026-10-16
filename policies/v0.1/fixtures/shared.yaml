@@ -1,0 +1,15 @@
+# Shared synthetic fixture data (NFR-D1): contoso org, example.com/.net
+# infrastructure, documented synthetic GUID constants only.
+# scan: metadata the evaluate stage injects as data.scan (the fixture scan_id
+# is the documented synthetic constant). evaluated_at is the deterministic
+# reference clock (this pack never calls time.now_ns).
+# config: deployment configuration the evaluate stage injects as data.config.
+scan:
+  scan_id: 44444444-4444-4444-8444-444444444444
+  policy_pack_version: 0.1.0
+  evaluated_at: "2026-10-16T12:00:00Z"
+config:
+  registry_allowlist:
+    - registry.example.com/mcp
+  audit_sink_allowlist:
+    - siem

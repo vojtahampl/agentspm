@@ -1,0 +1,39 @@
+# Synthetic tri-state fixtures for ID-003 (entitlement review within 12 months).
+# Reference clock: data.scan.evaluated_at = 2026-10-16T12:00:00Z (shared.yaml).
+id_003:
+  pass_case:
+    assets:
+      agentspm:consumer:contoso:fx-id003-pass:
+        kind: Consumer
+        id: agentspm:consumer:contoso:fx-id003-pass
+        schema_version: "0.1"
+        type: user-group
+        entitlement_review_at: "2026-05-01T00:00:00Z"
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: groups/fx-id003-pass
+  fail_case:
+    assets:
+      agentspm:consumer:contoso:fx-id003-fail:
+        kind: Consumer
+        id: agentspm:consumer:contoso:fx-id003-fail
+        schema_version: "0.1"
+        type: user-group
+        entitlement_review_at: "2025-01-01T00:00:00Z"
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: groups/fx-id003-fail
+  unknown_case:
+    assets:
+      agentspm:consumer:contoso:fx-id003-unknown:
+        kind: Consumer
+        id: agentspm:consumer:contoso:fx-id003-unknown
+        schema_version: "0.1"
+        type: user-group
+        entitlement_review_at: null
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: groups/fx-id003-unknown

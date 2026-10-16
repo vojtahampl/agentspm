@@ -27,9 +27,16 @@ def main() -> int:
     except ImportError:
         print("unknown-if-lint: PyYAML is required (run via `uv run`).", file=sys.stderr)
         return 1
-    controls = yaml.safe_load(CONTROLS_FILE.read_text(encoding="utf-8"))
+    document = yaml.safe_load(CONTROLS_FILE.read_text(encoding="utf-8"))
+    # controls.yaml is a top-level mapping with a 'controls' list (OPA rejects
+    # top-level arrays when loading policies/v0.1/ as a data directory).
+    controls = document.get("controls") if isinstance(document, dict) else document
     if not isinstance(controls, list):
-        print(f"unknown-if-lint: {CONTROLS_FILE} must be a list of controls.", file=sys.stderr)
+        print(
+            f"unknown-if-lint: {CONTROLS_FILE} must carry a list of controls "
+            "(top-level mapping with a 'controls' key).",
+            file=sys.stderr,
+        )
         return 1
     violations: list[str] = []
     for index, control in enumerate(controls):

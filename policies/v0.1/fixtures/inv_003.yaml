@@ -1,0 +1,42 @@
+# Synthetic tri-state fixtures for INV-003 (stale agent is retired).
+# Reference clock: data.scan.evaluated_at = 2026-10-16T12:00:00Z (shared.yaml).
+inv_003:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-inv003-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv003-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        last_seen: "2026-10-15T17:20:00Z"
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-inv003-pass
+          trust_class: attested
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-inv003-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv003-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        last_seen: "2026-06-01T00:00:00Z"
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-inv003-fail
+          trust_class: attested
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-inv003-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv003-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        last_seen: null
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-inv003-unknown
+          trust_class: attested

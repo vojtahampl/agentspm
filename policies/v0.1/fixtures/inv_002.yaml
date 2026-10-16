@@ -1,0 +1,47 @@
+# Synthetic tri-state fixtures for INV-002 (publisher + artifact signature).
+inv_002:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-inv002-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv002-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        publisher:
+          type: internal
+          repo: gitlab.example.com/ai/fx-inv002
+          commit: ab12f9
+          signature: cosign
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-inv002/agents/fx-inv002.yaml
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-inv002-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv002-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        publisher:
+          type: internal
+          repo: gitlab.example.com/ai/fx-inv002
+          commit: ab12f9
+          signature: ""
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-inv002/agents/fx-inv002-fail.yaml
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-inv002-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-inv002-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        publisher: null
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-inv002-unknown
+          trust_class: attested

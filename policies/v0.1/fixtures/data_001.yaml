@@ -1,0 +1,80 @@
+# Synthetic tri-state fixtures for DATA-001 (sensitive reads behind DLP).
+data_001:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-data001-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-data001-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          dlp_profile: gw-default
+        edges:
+          reads:
+            - agentspm:datastore:contoso:fx-claims-core
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-data001-pass
+          trust_class: attested
+      agentspm:datastore:contoso:fx-claims-core:
+        kind: DataStore
+        id: agentspm:datastore:contoso:fx-claims-core
+        schema_version: "0.1"
+        classification: personal
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-data001/datastores/fx-claims-core.yaml
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-data001-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-data001-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          dlp_profile: ""
+        edges:
+          reads:
+            - agentspm:datastore:contoso:fx-claims-core
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-data001-fail
+          trust_class: attested
+      agentspm:datastore:contoso:fx-claims-core:
+        kind: DataStore
+        id: agentspm:datastore:contoso:fx-claims-core
+        schema_version: "0.1"
+        classification: personal
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-data001/datastores/fx-claims-core.yaml
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-data001-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-data001-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        controls:
+          dlp_profile: null
+        edges:
+          reads:
+            - agentspm:datastore:contoso:fx-claims-core
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-data001-unknown
+          trust_class: attested
+      agentspm:datastore:contoso:fx-claims-core:
+        kind: DataStore
+        id: agentspm:datastore:contoso:fx-claims-core
+        schema_version: "0.1"
+        classification: personal
+        source:
+          collector: gitrepo
+          collected_at: "2026-10-15T16:00:00Z"
+          raw_ref: repos/ai/fx-data001/datastores/fx-claims-core.yaml

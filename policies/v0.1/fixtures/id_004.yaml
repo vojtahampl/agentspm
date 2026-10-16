@@ -1,0 +1,41 @@
+# Synthetic tri-state fixtures for ID-004 (credential rotation <= 180 days).
+id_004:
+  pass_case:
+    assets:
+      agentspm:identity:contoso:fx-id004-pass-sp:
+        kind: Identity
+        id: agentspm:identity:contoso:fx-id004-pass-sp
+        schema_version: "0.1"
+        type: service-principal
+        credential_type: certificate
+        rotation_days: 90
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: servicePrincipals/fx-id004-pass-sp
+  fail_case:
+    assets:
+      agentspm:identity:contoso:fx-id004-fail-sp:
+        kind: Identity
+        id: agentspm:identity:contoso:fx-id004-fail-sp
+        schema_version: "0.1"
+        type: service-principal
+        credential_type: secret
+        rotation_days: 400
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: servicePrincipals/fx-id004-fail-sp
+  unknown_case:
+    assets:
+      agentspm:identity:contoso:fx-id004-unknown-sp:
+        kind: Identity
+        id: agentspm:identity:contoso:fx-id004-unknown-sp
+        schema_version: "0.1"
+        type: service-principal
+        credential_type: certificate
+        rotation_days: null
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: servicePrincipals/fx-id004-unknown-sp

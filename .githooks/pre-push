@@ -2,16 +2,32 @@
 # agentspm pre-push hook (SEC-D5).
 # BLOCK: forbidden language patterns, unignored dependency vulnerabilities
 #        (CRITICAL/HIGH policy — any unignored pip-audit finding blocks),
-#        policy lints once policies/ exists (B4).
+#        policy lints (default-pass, unknown_if, anchors, CONTROLS.md drift)
+#        and the opa test suite when an opa binary is available.
 set -euo pipefail
 
 echo "[pre-push] language lint (BLOCK)"
 python3 scripts/language_lint.py
 
-echo "[pre-push] policy lints (no-op until policies/ exists)"
+echo "[pre-push] policy lints (BLOCK)"
 python3 scripts/default_pass_lint.py
 if [ -d policies ] && command -v uv >/dev/null 2>&1; then
   uv run python scripts/unknown_if_lint.py
+  uv run python scripts/anchor_lint.py
+  uv run python scripts/generate_controls_md.py --check
+fi
+
+echo "[pre-push] opa test (policy pack, BLOCK when opa is available)"
+OPA_BIN="${OPA_BIN:-$HOME/.local/bin/opa}"
+if ! command -v "$OPA_BIN" >/dev/null 2>&1; then
+  OPA_BIN=$(command -v opa || true)
+fi
+if [ -n "$OPA_BIN" ] && [ -d policies/v0.1 ]; then
+  "$OPA_BIN" check --strict --capabilities policies/v0.1/capabilities.json \
+    policies/v0.1/rego/ policies/v0.1/tests/
+  "$OPA_BIN" test policies/v0.1/ --capabilities policies/v0.1/capabilities.json
+else
+  echo "WARN: opa not available; policy tests skipped locally (CI enforces them)."
 fi
 
 echo "[pre-push] dependency audit (pip-audit — unignored finding = BLOCK)"

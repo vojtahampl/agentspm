@@ -1,0 +1,67 @@
+# Synthetic tri-state fixtures for EGRESS-001 (prod agents routed via a
+# governed enforcement point).
+egress_001:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-egress001-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-egress001-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          routed_via: agentspm:enforcement:contoso:fx-llm-gateway
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-egress001-pass
+          trust_class: attested
+      agentspm:enforcement:contoso:fx-llm-gateway:
+        kind: EnforcementPoint
+        id: agentspm:enforcement:contoso:fx-llm-gateway
+        schema_version: "0.1"
+        type: llm-gateway
+        status: active
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/enforcement/fx-llm-gateway
+          trust_class: attested
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-egress001-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-egress001-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          routed_via: agentspm:enforcement:contoso:fx-llm-gateway-inactive
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-egress001-fail
+          trust_class: attested
+      agentspm:enforcement:contoso:fx-llm-gateway-inactive:
+        kind: EnforcementPoint
+        id: agentspm:enforcement:contoso:fx-llm-gateway-inactive
+        schema_version: "0.1"
+        type: llm-gateway
+        status: inactive
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/enforcement/fx-llm-gateway-inactive
+          trust_class: attested
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-egress001-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-egress001-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          routed_via: null
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-egress001-unknown
+          trust_class: attested

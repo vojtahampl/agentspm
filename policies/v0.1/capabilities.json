@@ -1,0 +1,5098 @@
+{
+  "allow_net": [],
+  "builtins": [
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "abs"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "all"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          },
+          {
+            "name": "y",
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "infix": "&",
+      "name": "and"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "any"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "x",
+            "type": "array"
+          },
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "y",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "z",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "array.concat"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "arr",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "flattened",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "array.flatten"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "arr",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "rev",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "array.reverse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "arr",
+            "type": "array"
+          },
+          {
+            "name": "start",
+            "type": "number"
+          },
+          {
+            "name": "stop",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "slice",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "array.slice"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          },
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": ":=",
+      "name": "assign"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "base64.decode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "base64.encode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "base64.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "base64url.decode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "base64url.encode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "base64url.encode_no_pad"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.and"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "s",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.lsh"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.negate"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.or"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "s",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.rsh"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "bits.xor"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "cast_array"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "cast_boolean"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "null"
+        },
+        "type": "function"
+      },
+      "name": "cast_null"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "cast_object"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "cast_set"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "cast_string"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "ceil"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "delimiter",
+            "type": "string"
+          },
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "string"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "concat"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "haystack",
+            "type": "string"
+          },
+          {
+            "name": "needle",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "contains"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "n",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "count"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "mac1",
+            "type": "string"
+          },
+          {
+            "name": "mac2",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "crypto.hmac.equal"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.hmac.md5"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.hmac.sha1"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.hmac.sha256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.hmac.sha512"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.md5"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "keys",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "type": "object"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "crypto.parse_private_keys"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.sha1"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "crypto.sha256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "certs",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "dynamic": {
+                "dynamic": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_and_verify_certificates"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "certs",
+            "type": "string"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "options",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "dynamic": {
+                "dynamic": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_and_verify_certificates_with_options"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "csr",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_certificate_request"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "certs",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "type": "object"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_certificates"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "cert",
+            "type": "string"
+          },
+          {
+            "name": "pem",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_keypair"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pem",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "crypto.x509.parse_rsa_private_key"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "infix": "/",
+      "name": "div"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "search",
+            "type": "string"
+          },
+          {
+            "name": "base",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "endswith"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          },
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "=",
+      "name": "eq"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "==",
+      "name": "equal"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "floor"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "number",
+            "type": "number"
+          },
+          {
+            "name": "base",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "format_int"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "delimiters",
+            "of": [
+              {
+                "type": "null"
+              },
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "match",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "glob.match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "glob.quote_meta"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "of": [
+                  {
+                    "dynamic": {
+                      "type": "any"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "of": {
+                      "type": "any"
+                    },
+                    "type": "set"
+                  }
+                ],
+                "type": "any"
+              }
+            },
+            "name": "graph",
+            "type": "object"
+          },
+          {
+            "name": "initial",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "graph.reachable"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "of": [
+                  {
+                    "dynamic": {
+                      "type": "any"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "of": {
+                      "type": "any"
+                    },
+                    "type": "set"
+                  }
+                ],
+                "type": "any"
+              }
+            },
+            "name": "graph",
+            "type": "object"
+          },
+          {
+            "name": "initial",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "of": {
+            "dynamic": {
+              "type": "any"
+            },
+            "type": "array"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "graph.reachable_paths"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "query",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "graphql.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "query",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "graphql.parse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "query",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "graphql.parse_and_verify"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "query",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "graphql.parse_query"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "schema",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "graphql.parse_schema"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "graphql.schema_is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": ">",
+      "name": "gt"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": ">=",
+      "name": "gte"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "hex.decode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "hex.encode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "haystack",
+            "type": "string"
+          },
+          {
+            "name": "needle",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "indexof"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "haystack",
+            "type": "string"
+          },
+          {
+            "name": "needle",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "number"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "indexof_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          },
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "in",
+      "name": "internal.member_2"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "any"
+          },
+          {
+            "type": "any"
+          },
+          {
+            "type": "any"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "in",
+      "name": "internal.member_3"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "of": {
+                "type": "any"
+              },
+              "type": "set"
+            },
+            "type": "array"
+          }
+        ],
+        "type": "function"
+      },
+      "name": "internal.print"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "type": "array"
+          }
+        ],
+        "result": {
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "internal.template_string"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "type": "array"
+          }
+        ],
+        "type": "function"
+      },
+      "name": "internal.test_case"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "xs",
+            "of": {
+              "of": {
+                "type": "any"
+              },
+              "type": "set"
+            },
+            "type": "set"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "intersection"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.decode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "constraints",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.decode_verify"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "headers",
+            "type": "object"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "payload",
+            "type": "object"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "key",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.encode_sign"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "headers",
+            "type": "string"
+          },
+          {
+            "name": "payload",
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.encode_sign_raw"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_eddsa"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_es256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_es384"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_es512"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "secret",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_hs256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "secret",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_hs384"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "secret",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_hs512"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_ps256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_ps384"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_ps512"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_rs256"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_rs384"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "jwt",
+            "type": "string"
+          },
+          {
+            "name": "certificate",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "io.jwt.verify_rs512"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_array"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_boolean"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_null"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_number"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_object"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_set"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "is_string"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          },
+          {
+            "name": "paths",
+            "of": [
+              {
+                "dynamic": {
+                  "of": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "dynamic": {
+                        "type": "any"
+                      },
+                      "type": "array"
+                    }
+                  ],
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "of": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "dynamic": {
+                        "type": "any"
+                      },
+                      "type": "array"
+                    }
+                  ],
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "filtered",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "json.filter"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "json.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "json.marshal"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "opts",
+            "static": [
+              {
+                "key": "indent",
+                "value": {
+                  "type": "string"
+                }
+              },
+              {
+                "key": "prefix",
+                "value": {
+                  "type": "string"
+                }
+              },
+              {
+                "key": "pretty",
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            ],
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "json.marshal_with_options"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "document",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "dynamic": {
+                "static": [
+                  {
+                    "key": "desc",
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "key": "error",
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "key": "field",
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "key": "type",
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "json.match_schema"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "target",
+            "type": "any"
+          },
+          {
+            "dynamic": {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "static": [
+                {
+                  "key": "op",
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "key": "path",
+                  "value": {
+                    "type": "any"
+                  }
+                }
+              ],
+              "type": "object"
+            },
+            "name": "patches",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "json.patch"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          },
+          {
+            "name": "paths",
+            "of": [
+              {
+                "dynamic": {
+                  "of": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "dynamic": {
+                        "type": "any"
+                      },
+                      "type": "array"
+                    }
+                  ],
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "of": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "dynamic": {
+                        "type": "any"
+                      },
+                      "type": "array"
+                    }
+                  ],
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "json.remove"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "json.unmarshal"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "schema",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "boolean"
+            },
+            {
+              "of": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "any"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "json.verify_schema"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "lower"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "<",
+      "name": "lt"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "<=",
+      "name": "lte"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "n",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "max"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "n",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "min"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "of": [
+            {
+              "type": "number"
+            },
+            {
+              "of": {
+                "type": "any"
+              },
+              "type": "set"
+            }
+          ],
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "infix": "-",
+      "name": "minus"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "infix": "*",
+      "name": "mul"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          },
+          {
+            "name": "y",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "infix": "!=",
+      "name": "neq"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "a",
+            "type": "number"
+          },
+          {
+            "name": "b",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "number"
+          },
+          "name": "range",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "numbers.range"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "a",
+            "type": "number"
+          },
+          {
+            "name": "b",
+            "type": "number"
+          },
+          {
+            "name": "step",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "number"
+          },
+          "name": "range",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "numbers.range_step"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          },
+          {
+            "name": "keys",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "filtered",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "object.filter"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          },
+          {
+            "name": "key",
+            "type": "any"
+          },
+          {
+            "name": "default",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "value",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "object.get"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "value",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "object.keys"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          },
+          {
+            "name": "keys",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "object.remove"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "super",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "sub",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "dynamic": {
+                  "key": {
+                    "type": "any"
+                  },
+                  "value": {
+                    "type": "any"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "object.subset"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "a",
+            "type": "object"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "any"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "b",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "object.union"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "dynamic": {
+                "key": {
+                  "type": "any"
+                },
+                "value": {
+                  "type": "any"
+                }
+              },
+              "type": "object"
+            },
+            "name": "objects",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "object.union_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          },
+          {
+            "name": "y",
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "infix": "|",
+      "name": "or"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "infix": "+",
+      "name": "plus"
+    },
+    {
+      "decl": {
+        "type": "function",
+        "variadic": {
+          "type": "any"
+        }
+      },
+      "name": "print"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "number"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "n",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "product"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "request",
+            "type": "object"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "aws_config",
+            "type": "object"
+          },
+          {
+            "name": "time_ns",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "any"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "signed_request",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "providers.aws.sign_req"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "result": {
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "re_match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "dynamic": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "regex.find_all_string_submatch_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "string"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "regex.find_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "glob1",
+            "type": "string"
+          },
+          {
+            "name": "glob2",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "regex.globs_match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "regex.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "regex.match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "s",
+            "type": "string"
+          },
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "regex.replace"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "pattern",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "string"
+          },
+          "name": "output",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "regex.split"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "template",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "delimiter_start",
+            "type": "string"
+          },
+          {
+            "name": "delimiter_end",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "regex.template_match"
+    },
+    {
+      "decl": {
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "chain",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "rego.metadata.chain"
+    },
+    {
+      "decl": {
+        "result": {
+          "name": "output",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "rego.metadata.rule"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "filename",
+            "type": "string"
+          },
+          {
+            "name": "rego",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "rego.parse_module"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "z",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "infix": "%",
+      "name": "rem"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "old",
+            "type": "string"
+          },
+          {
+            "name": "new",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "replace"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "round"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "a",
+            "type": "string"
+          },
+          {
+            "name": "b",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "semver.compare"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "vsn",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "semver.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          },
+          {
+            "of": {
+              "type": "any"
+            },
+            "type": "set"
+          }
+        ],
+        "result": {
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "set_diff"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "any"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "any"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "any"
+          },
+          "name": "n",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "sort"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "delimiter",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "string"
+          },
+          "name": "ys",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "split"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "format",
+            "type": "string"
+          },
+          {
+            "dynamic": {
+              "type": "any"
+            },
+            "name": "values",
+            "type": "array"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "sprintf"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "search",
+            "type": "string"
+          },
+          {
+            "name": "base",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "startswith"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "search",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "string"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "base",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "string"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "strings.any_prefix_match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "search",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "string"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "base",
+            "of": [
+              {
+                "type": "string"
+              },
+              {
+                "dynamic": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "string"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "strings.any_suffix_match"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "search",
+            "type": "string"
+          },
+          {
+            "name": "substring",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "strings.count"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "any"
+              }
+            },
+            "name": "vars",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "strings.render_template"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "name": "patterns",
+            "type": "object"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "strings.replace_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "strings.reverse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          },
+          {
+            "name": "delimiter",
+            "type": "string"
+          },
+          {
+            "name": "n",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "type": "string"
+          },
+          "name": "ys",
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "strings.split_n"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "offset",
+            "type": "number"
+          },
+          {
+            "name": "length",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "substring"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "collection",
+            "of": [
+              {
+                "dynamic": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "of": {
+                  "type": "number"
+                },
+                "type": "set"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "n",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "sum"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "ns",
+            "type": "number"
+          },
+          {
+            "name": "years",
+            "type": "number"
+          },
+          {
+            "name": "months",
+            "type": "number"
+          },
+          {
+            "name": "days",
+            "type": "number"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "time.add_date"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "time.clock"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "date",
+          "static": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "time.date"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "ns1",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          },
+          {
+            "name": "ns2",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "time.diff"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "formatted timestamp",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "time.format"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "duration",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "ns",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "time.parse_duration_ns"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "layout",
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "ns",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "time.parse_ns"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "ns",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "time.parse_rfc3339_ns"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "of": [
+              {
+                "type": "number"
+              },
+              {
+                "static": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "day",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "time.weekday"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "of": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "num",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "to_number"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "note",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "trace"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "cutset",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "cutset",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim_left"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "prefix",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim_prefix"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "cutset",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim_right"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim_space"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "value",
+            "type": "string"
+          },
+          {
+            "name": "suffix",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "trim_suffix"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "type",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "type_name"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "xs",
+            "of": {
+              "of": {
+                "type": "any"
+              },
+              "type": "set"
+            },
+            "type": "set"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "of": {
+            "type": "any"
+          },
+          "type": "set"
+        },
+        "type": "function"
+      },
+      "name": "union"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "units.parse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "number"
+        },
+        "type": "function"
+      },
+      "name": "units.parse_bytes"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "upper"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "uri",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "uri.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "uri",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "name": "output",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "uri.parse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "urlquery.decode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "dynamic": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "name": "object",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "urlquery.decode_object"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "urlquery.encode"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "dynamic": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "of": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "dynamic": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "of": {
+                      "type": "string"
+                    },
+                    "type": "set"
+                  }
+                ],
+                "type": "any"
+              }
+            },
+            "name": "object",
+            "type": "object"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "urlquery.encode_object"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "uuid",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "dynamic": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "any"
+            }
+          },
+          "name": "result",
+          "type": "object"
+        },
+        "type": "function"
+      },
+      "name": "uuid.parse"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "output",
+          "static": [
+            {
+              "dynamic": {
+                "type": "any"
+              },
+              "type": "array"
+            },
+            {
+              "type": "any"
+            }
+          ],
+          "type": "array"
+        },
+        "type": "function"
+      },
+      "name": "walk",
+      "relation": true
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "result",
+          "type": "boolean"
+        },
+        "type": "function"
+      },
+      "name": "yaml.is_valid"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "any"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "string"
+        },
+        "type": "function"
+      },
+      "name": "yaml.marshal"
+    },
+    {
+      "decl": {
+        "args": [
+          {
+            "name": "x",
+            "type": "string"
+          }
+        ],
+        "result": {
+          "name": "y",
+          "type": "any"
+        },
+        "type": "function"
+      },
+      "name": "yaml.unmarshal"
+    }
+  ],
+  "features": [
+    "keywords_in_refs",
+    "rego_v1",
+    "template_strings"
+  ],
+  "future_keywords": [
+    "and",
+    "not",
+    "or"
+  ],
+  "wasm_abi_versions": [
+    {
+      "minor_version": 1,
+      "version": 1
+    },
+    {
+      "minor_version": 2,
+      "version": 1
+    }
+  ]
+}

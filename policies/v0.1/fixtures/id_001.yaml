@@ -1,0 +1,63 @@
+# Synthetic tri-state fixtures for ID-001 (workload identity, not api-key).
+id_001:
+  pass_case:
+    assets:
+      agentspm:agent:contoso:fx-id001-pass:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id001-pass
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          runs_as: agentspm:identity:contoso:fx-id001-pass-sp
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id001-pass
+          trust_class: attested
+      agentspm:identity:contoso:fx-id001-pass-sp:
+        kind: Identity
+        id: agentspm:identity:contoso:fx-id001-pass-sp
+        schema_version: "0.1"
+        type: service-principal
+        auth_method: oidc-client-credentials
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: servicePrincipals/fx-id001-pass-sp
+  fail_case:
+    assets:
+      agentspm:agent:contoso:fx-id001-fail:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id001-fail
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          runs_as: agentspm:identity:contoso:fx-id001-fail-key
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id001-fail
+          trust_class: attested
+      agentspm:identity:contoso:fx-id001-fail-key:
+        kind: Identity
+        id: agentspm:identity:contoso:fx-id001-fail-key
+        schema_version: "0.1"
+        type: api-key
+        source:
+          collector: entra
+          collected_at: "2026-10-15T15:45:00Z"
+          raw_ref: servicePrincipals/fx-id001-fail-key
+  unknown_case:
+    assets:
+      agentspm:agent:contoso:fx-id001-unknown:
+        kind: Agent
+        id: agentspm:agent:contoso:fx-id001-unknown
+        schema_version: "0.1"
+        lifecycle: prod
+        edges:
+          runs_as: null
+        source:
+          collector: gateway
+          collected_at: "2026-10-15T17:20:00Z"
+          raw_ref: inventory/agents/fx-id001-unknown
+          trust_class: attested

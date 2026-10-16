@@ -46,6 +46,13 @@ comparison lands with the v0.1 documentation set.
 - `schema/v0.1/` — JSON Schema 2020-12 contracts: asset graph (8 node kinds,
   9 edge types, mandatory provenance) and the findings contract.
 - `schema/examples/` — synthetic example documents.
+- `policies/v0.1/` — OPA/Rego policy pack: 13 tri-state controls (`rego/`),
+  `opa test` suites (`tests/`), shared synthetic fixtures (`fixtures/`),
+  controls metadata with framework anchors (`controls.yaml`, all mappings
+  `status: verify`), and a pinned OPA capabilities file without network
+  builtins (`capabilities.json`).
+- `docs/CONTROLS.md` — generated control reference (regenerate with
+  `uv run python scripts/generate_controls_md.py`; CI fails on drift).
 - `src/agentspm/` — Python package (models, validator; pipeline follows).
 - `docs/adr/` — architecture decision records.
 - `docs/RELEASE-GATE.md` — two-stage release gate (quality / publication).
