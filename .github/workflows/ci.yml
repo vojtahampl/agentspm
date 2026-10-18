@@ -126,7 +126,10 @@ jobs:
         with:
           fetch-depth: 0 # cela historie, jinak sken kryje jen posledni commit
       - name: gitleaks — full history (P1)
-        uses: gitleaks/gitleaks-action@v2
+        # Pripnuto na SHA, ne na tag: tag je pohybliva reference, a projekt, ktery
+        # pinuje OPA na sha256 a podepisuje artefakty, nema dovoz CI akce resit
+        # slabeji. SHA = tag v2.3.9.
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
         env:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
           GITLEAKS_ENABLE_SUMMARY: "true"
@@ -143,7 +146,11 @@ jobs:
       - name: build image (Containerfile)
         run: docker build -f Containerfile -t agentspm:ci .
       - name: trivy — image, enforcing
-        uses: aquasecurity/trivy-action@0.28.0
+        # SHA = tag v0.36.0. Prvni pokus mel `@0.28.0`, coz NEEXISTUJE a job
+        # spadl na "unable to resolve action" -- tedy brana, ktera nemerila nic,
+        # jen hlasila cervenou ze spatneho duvodu. Verze akce patri overit, ne
+        # odhadnout.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: agentspm:ci
           severity: HIGH,CRITICAL
