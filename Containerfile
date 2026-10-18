@@ -21,10 +21,20 @@
 #   would undercut the supply-chain posture. Run exports on the host, or
 #   extend the builder stage with a sha256-pinned age release of your choice.
 
-ARG UBI_TAG=9.4
+# Base je pripnuty TAGEM I DIGESTEM. Duvod obojiho: tag se hybe (dnes je
+# ubi-minimal:9.8 totozny s :latest), takze samotny tag znamena, ze se obsah
+# image muze zmenit beze zmeny v repu; samotny digest zas neni citelny.
+# Digest nize = tag 9.8, overeno 18. 10. 2026 (`docker buildx imagetools inspect`).
+# Pri bumpu menit OBOJI zaroven.
+#
+# Proc to tady vubec resim: base byl pripnuty na 9.4, zatimco opravy jsou v 9.8.x.
+# Sken image v CI na tom nasel 40 HIGH CVE v OS balickach, vsechny s dostupnou
+# opravou. Pinovani na starou minor verzi neni stabilita, je to odklad patchu.
+ARG UBI_TAG=9.8
+ARG UBI_DIGEST=sha256:c4c285d42941ebb2bd4da878479008e1e4536bb599aad1dbe568f89de9053661
 
 # --- builder: build the project wheel + collect dependency wheels ------------
-FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG} AS builder
+FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG}@${UBI_DIGEST} AS builder
 
 ARG OPA_VERSION=1.21.2
 ARG OPA_SHA256=830ab11f61ffec760b5e19db0d7ad02bf037e13f5ef4d665faeaf17632177527
@@ -54,11 +64,18 @@ RUN curl -sSfL -o /opa \
     && chmod 0755 /opa
 
 # --- runtime ------------------------------------------------------------------
-FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG}
+FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG}@${UBI_DIGEST}
 
 ARG OPA_SHA256=830ab11f61ffec760b5e19db0d7ad02bf037e13f5ef4d665faeaf17632177527
 
-RUN microdnf install -y python3.12 python3.12-pip shadow-utils \
+# `microdnf update` pred instalaci: mezi dvema rebuildy base image se objevi nove
+# opravy a bez tohoto kroku by image nesl znamou a opravitelnou CVE jen proto, ze
+# digest je starsi nez oprava. PRIZNANY KOMPROMIS: tim prestava byt image bajtove
+# reprodukovatelny -- stejny vstup muze dat jiny vystup podle toho, co je zrovna
+# v repozitarich. Volim patchovanou verzi; reprodukovatelnost nese digest base
+# a lockfile pro Python cast, ne zmrazene systemove baliky.
+RUN microdnf update -y \
+    && microdnf install -y python3.12 python3.12-pip shadow-utils \
     && useradd --uid 1001 --create-home --home-dir /app \
          --shell /sbin/nologin agentspm \
     && mkdir -p /data && chown 1001:0 /data \
