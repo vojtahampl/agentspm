@@ -87,6 +87,8 @@ ENV_DB = "AGENTSPM_DB"
 
 DEFAULT_DB = "agentspm.sqlite"
 _CONFIG_FALLBACKS = ("agentspm.yaml", "deploy/agentspm.example.yaml")
+#: Ten z fallbacku, ktery je soucasti repa a nikdy neni provozni konfiguraci.
+_EXAMPLE_CONFIG = "deploy/agentspm.example.yaml"
 
 EXIT_ERROR = 1
 EXIT_CONFIG = 2
@@ -523,7 +525,10 @@ def export(
 def doctor(config: ConfigOption = None) -> None:
     """Preflight checks: OPA pin, capabilities, permissions, age, credentials."""
     cfg, config_path = _load_cli_config(config)
-    results = run_doctor(cfg, config_path=config_path)
+    is_example = config is None and config_path is not None and (
+        config_path.as_posix() == _EXAMPLE_CONFIG
+    )
+    results = run_doctor(cfg, config_path=config_path, config_is_example=is_example)
     for result in results:
         typer.echo(str(result))
     failures = [result for result in results if result.status == "fail"]

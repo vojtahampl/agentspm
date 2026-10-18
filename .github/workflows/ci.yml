@@ -35,6 +35,12 @@ jobs:
         run: uv run bandit -c pyproject.toml -r src scripts --severity-level medium
       - name: pip-audit (enforcing — exit code gates the job)
         run: |
+          # `uv export` vypisuje CELOU uzamcenou tranzitivni mnozinu VCETNE hashu
+          # (dnes 1413 radku `--hash=`), takze `--no-deps` nize je spravne: soubor
+          # uz je kompletni uzaver a pip-audit nema co doresovat. pip-audit k tomu
+          # tiskne obecnou radu "users are encouraged to fully hash your pinned
+          # dependencies" -- ta se NA TENHLE pripad nevztahuje; neopravovat to
+          # odstranenim `--no-deps`, tim by se audit rozsiril o nezamcene verze.
           uv export --locked --no-emit-project --format requirements.txt -o requirements-audit.txt
           uv run pip-audit -r requirements-audit.txt --no-deps --disable-pip
 

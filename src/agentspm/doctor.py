@@ -139,7 +139,11 @@ def _mode_of(path: Path) -> int:
 
 
 def _check_permissions(
-    config: Mapping[str, Any], env: Mapping[str, str], config_path: Path | None
+    config: Mapping[str, Any],
+    env: Mapping[str, str],
+    config_path: Path | None,
+    *,
+    config_is_example: bool = False,
 ) -> list[CheckResult]:
     results: list[CheckResult] = []
     evidence = resolve_evidence_store(config, env)
@@ -175,7 +179,20 @@ def _check_permissions(
             results.append(
                 CheckResult("evidence store permissions", "ok", f"{evidence} ({mode:04o})")
             )
-    if config_path is not None and config_path.is_file():
+    if config_is_example and config_path is not None:
+        # Prikladova konfigurace v repu 0600 nikdy mit nebude (git prava
+        # neverzuje a soubor zadne tajemstvi nenese), takze varovat na ni znamena
+        # ucit uzivatele, ze `doctor` ma sum. Ocekavani 0600 plati na provozni
+        # konfiguraci; dokud zadna neni, rekneme to misto varovani.
+        results.append(
+            CheckResult(
+                "config permissions",
+                "ok",
+                f"{config_path} is the shipped example (permission check skipped); "
+                "the 0600 expectation applies to your own config — point --config at it",
+            )
+        )
+    elif config_path is not None and config_path.is_file():
         mode = _mode_of(config_path)
         if mode & 0o077:
             results.append(
@@ -336,6 +353,7 @@ def run_doctor(
     *,
     env: Mapping[str, str] | None = None,
     config_path: Path | None = None,
+    config_is_example: bool = False,
     now: datetime | None = None,
 ) -> list[CheckResult]:
     """Run every preflight check; the caller exits non-zero on any fail."""
@@ -344,7 +362,11 @@ def run_doctor(
     results: list[CheckResult] = []
     results.extend(_check_opa(config, environment))
     results.extend(_check_policy_pack(config, environment))
-    results.extend(_check_permissions(config, environment, config_path))
+    results.extend(
+        _check_permissions(
+            config, environment, config_path, config_is_example=config_is_example
+        )
+    )
     results.extend(_check_age(config, environment))
     results.extend(_check_credentials(config, reference_now))
     results.extend(_check_graph_scope(config))

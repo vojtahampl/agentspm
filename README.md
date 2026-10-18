@@ -68,7 +68,12 @@ uv run agentspm report --format md --out report.md   # redacted profile (default
 
 Also available: `--format json|sarif`, `agentspm export --encrypt
 age:<recipient>` (requires ≥ 2 recipients), and `agentspm doctor` as the
-deployment preflight. To scan your own tenant instead of the mock, follow
+deployment preflight. On this synthetic run `doctor` will **report failures**
+(`age recipients`, and `opa sha256 pin` unless you exported the variable above)
+and a warning for the unconfigured evidence store: the quickstart configures
+neither, and both are export-side requirements. That is the preflight doing its
+job, not a broken install — a green `doctor` is a property of a configured
+deployment, not of a fresh clone. To scan your own tenant instead of the mock, follow
 `docs/INTEGRATION.md`.
 
 ## Documentation

@@ -34,6 +34,8 @@ echo "[pre-push] dependency audit (pip-audit — unignored finding = BLOCK)"
 if command -v uv >/dev/null 2>&1; then
   req=$(mktemp)
   trap 'rm -f "$req"' EXIT
+  # Export nese cely uzamceny uzaver s hashi, takze `--no-deps` nize je zamer,
+  # ne zjednoduseni (detail v komentari u stejneho kroku v ci.yml).
   uv export --locked --no-emit-project --format requirements.txt --quiet -o "$req"
   # Allowlisted findings = documented false positives WITH expiry, kept in
   # .vuln-scan-config.yaml (pre_push.dependency_audit.ignore).

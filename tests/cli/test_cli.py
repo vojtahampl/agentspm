@@ -408,6 +408,37 @@ def test_doctor_passes_on_a_healthy_configuration(tmp_path: Path) -> None:
     assert _status(results, "age recipients") == "ok"
 
 
+def _permission_results(tmp_path: Path, *, is_example: bool) -> list[CheckResult]:
+    cfg = tmp_path / "agentspm.yaml"
+    cfg.write_text("evidence_store: /tmp/e\n", encoding="utf-8")
+    cfg.chmod(0o664)
+    return run_doctor(
+        {}, env={}, now=None, config_path=cfg, config_is_example=is_example
+    )
+
+
+def test_doctor_warns_on_loose_permissions_of_an_operator_config(tmp_path: Path) -> None:
+    """0600 plati na provozni konfiguraci — tahle kontrola nesmi zmizet."""
+    results = _permission_results(tmp_path, is_example=False)
+    perms = [r for r in results if r.name == "config permissions"]
+    assert perms and perms[0].status == "warn"
+    assert "expected 0600" in perms[0].detail
+
+
+def test_doctor_does_not_warn_on_the_shipped_example_config(tmp_path: Path) -> None:
+    """Prikladova konfigurace v repu 0600 nikdy mit nebude a nenese tajemstvi.
+
+    Varovat na ni znamena ucit uzivatele, ze `doctor` ma sum — a kontrola, kterou
+    lidi ignoruji, nehlida nic. Ocekavani se proto vysloveně presune na vlastni
+    konfiguraci, misto aby se tise vypnulo.
+    """
+    results = _permission_results(tmp_path, is_example=True)
+    perms = [r for r in results if r.name == "config permissions"]
+    assert perms and perms[0].status == "ok"
+    assert "permission check skipped" in perms[0].detail
+    assert "your own config" in perms[0].detail
+
+
 def test_doctor_fail_branches(tmp_path: Path) -> None:
     opa = _opa_or_skip()
     config = _doctor_config(opa)
