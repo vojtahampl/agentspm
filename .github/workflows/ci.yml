@@ -114,6 +114,43 @@ jobs:
       - name: identifier scan — full git history (all refs)
         run: python3 scripts/identifier_scan.py --history
 
+  secret-scan:
+    # P1 zadal "gitleaks/trufflehog + identifier_scan.py --history", ale v CI byl
+    # jen ten druhy. Sken tajemstvi tedy existoval jako VETA v docs/RELEASE-GATE.md,
+    # ne jako brana -- a veta nikdy nespadne. Dolozeno merenim 18. 10. 2026: gitleaks
+    # nad celou historii hlasi 0 nalezu, takze tenhle job startuje ze zelene a od
+    # teto chvile to hlida, misto aby to nekdo rucne pripominal pred publikaci.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # cela historie, jinak sken kryje jen posledni commit
+      - name: gitleaks — full history (P1)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_ENABLE_SUMMARY: "true"
+
+  image-scan:
+    # P5 zada "pip-audit/trivy s exit-code != 0". pip-audit v jobu `security` je
+    # enforcing, ale image z Containerfile se do dneska nikde nestavel ani neskenoval.
+    # Proc to nestaci: v sesterskem projektu hlasil pip-audit 0 nalezu, zatimco sken
+    # IMAGE nasel 4 HIGH ve knihovnach vendorovanych uvnitr pipu. Audit deklarovanych
+    # zavislosti a sken vysledneho image jsou dve ruzne otazky.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build image (Containerfile)
+        run: docker build -f Containerfile -t agentspm:ci .
+      - name: trivy — image, enforcing
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: agentspm:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1" # NIKDY 0: brana, ktera nemuze selhat, nehlida nic
+          format: table
+
   language-lint:
     runs-on: ubuntu-latest
     steps:
