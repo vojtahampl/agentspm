@@ -122,6 +122,12 @@ Point it at an enforcement point implementing the posture read contract
 - `downgrade_to_declared: true` keeps gateway data at `trust_class: declared`
   until you have verified the gateway's audit-chain integrity end to end
   (SEC-D2) — flip it off deliberately, not by default.
+- **Agent identity is declared by the caller, never derived from a client id or
+  a request label** — a gateway client maps to `Identity` (`type: api-key`) plus
+  `Consumer`, not to `Agent`. A gateway that cannot identify agents stays
+  conformant: it sends `agent_id: null` and posture reports `unknown` instead of
+  inventing inventory. See **ADR-0004** for the full rule, including when an
+  agent URN may be `attested` rather than `declared`.
 
 ## 4. Adding a collector for another IdP
 
