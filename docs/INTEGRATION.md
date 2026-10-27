@@ -129,6 +129,36 @@ Point it at an enforcement point implementing the posture read contract
   inventing inventory. See **ADR-0004** for the full rule, including when an
   agent URN may be `attested` rather than `declared`.
 
+### 3.1 Verify against the LIVE gateway, not only against the mock
+
+Mock conformance is not interoperability (ASSUM-05). Run the probe:
+
+```
+GW_BASE=https://gateway.example.com \
+GW_TOKEN=<posture-reader bearer> \
+GW_PUBKEY=/path/to/gateway-posture-signing.pub \
+python scripts/probe_live_gateway.py
+```
+
+It runs the production collector, prints documents by kind, **dropped count**,
+event count and the verified approved-agents payload, and exits non-zero when a
+feed is unusable. Dropped documents are the number that matters: the OpenAPI
+contract pins only the invariant spine, while the per-kind field set lives in
+`schema/v0.1/agentspm.schema.json` with `additionalProperties: false`. A gateway
+can therefore satisfy the contract and still have its whole inventory discarded.
+That is not hypothetical — on 2026-10-27 the first live run against a newly
+implemented feed dropped **23 of 25** documents (a `Model` carrying `edges` and
+`hosting: "self-hosted"`, a `Consumer` carrying `edges`, missing required
+`region`). Neither repository's unit tests could see it.
+
+### 3.2 Static bearer token: a deviation, not an option to prefer
+
+`token_env` configures a static bearer for the posture feeds. It exists because
+the attested path needs an app registration on the gateway side, and without it a
+feed cannot be exercised against a real instance at all. It is used only when
+`token_url` is absent, and the collector logs `gateway_static_token_in_use` on
+every run so the lower authentication class stays visible in the output.
+
 ## 4. Adding a collector for another IdP
 
 `src/agentspm/collectors/base.py` defines a structural `Collector` protocol;

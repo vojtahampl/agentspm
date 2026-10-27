@@ -253,3 +253,50 @@ def test_client_credentials_token_provider() -> None:
 
     with pytest.raises(CollectorConfigError, match="token_url"):
         ClientCredentialsTokenProvider(http, GatewaySettings(base_url=BASE_URL))
+
+
+def test_static_token_from_env_is_used_and_announced() -> None:
+    """A static bearer is a DEVIATION, so it must be visible in the log.
+
+    It exists because the attested path needs an app registration on the gateway
+    side; without it the feed could not be exercised against a real instance at
+    all (ASSUM-05). Silently accepting it would hide that the data did not arrive
+    through an attested identity.
+    """
+    with capture_logs() as logs:
+        settings = GatewaySettings.from_config(
+            {"base_url": BASE_URL, "token_env": "GW_STATIC"},
+            {"GW_STATIC": "static-bearer-value"},
+        )
+        collector = GatewayCollector(settings, http_settings=HttpSettings())
+
+    assert settings.static_token == "static-bearer-value"
+    assert collector._token_provider() == "static-bearer-value"
+    assert any(entry["event"] == "gateway_static_token_in_use" for entry in logs)
+
+
+def test_oidc_wins_over_static_token() -> None:
+    """When `token_url` is configured, the attested path must not be bypassed."""
+    settings = GatewaySettings.from_config(
+        {
+            "base_url": BASE_URL,
+            "token_env": "GW_STATIC",
+            "token_url": "https://login.example.com/oauth2/token",
+            "client_id": "cid",
+        },
+        {
+            "GW_STATIC": "static-bearer-value",
+            "AGENTSPM_GATEWAY_CLIENT_SECRET": "secret-value",
+        },
+    )
+    collector = GatewayCollector(settings, http_settings=HttpSettings())
+    assert settings.static_token == "static-bearer-value"
+    assert isinstance(collector._token_provider, ClientCredentialsTokenProvider)
+
+
+def test_no_auth_configuration_fails_closed() -> None:
+    """No OIDC config and no static token: construction must FAIL, not read anonymously."""
+    settings = GatewaySettings.from_config({"base_url": BASE_URL}, {})
+    assert settings.static_token is None
+    with pytest.raises(CollectorConfigError):
+        GatewayCollector(settings, http_settings=HttpSettings())

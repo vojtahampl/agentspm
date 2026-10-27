@@ -48,6 +48,12 @@ collectors:
     client_secret_env: AGENTSPM_GATEWAY_CLIENT_SECRET
     scope: posture-reader
     page_limit: 100
+    # ODCHYLKA, vedoma: jmeno promenne se STATICKYM bearer tokenem. Pouzije se
+    # jen kdyz NENI `token_url`, a sberac to pri kazdem behu hlasi jako nizsi
+    # tridu autentizace. Existuje proto, ze attestovana cesta vyzaduje na strane
+    # gateway registrovanou aplikaci; bez teto moznosti by se feed nedal
+    # odzkouset proti skutecne instanci vubec (ASSUM-05).
+    # token_env: AGENTSPM_GATEWAY_STATIC_TOKEN
     # SEC-D2: until the live gateway's audit-chain gaps (O-02) are fixed,
     # force gateway data to trust_class=declared (INV-08 precedence off):
     downgrade_to_declared: false

@@ -63,3 +63,28 @@ is already there.
 - Neutrality is unaffected: every clause above is expressed in terms of the
   `EnforcementPoint` kind and the contract, so any gateway implementing the contract
   can satisfy it.
+
+## Measured outcome (2026-10-27, reference gateway)
+
+The decision above was implemented in the reference gateway and the whole
+pipeline was run against the live instance (`scripts/probe_live_gateway.py`,
+then `scan` -> `evaluate` -> `report`). Two consequences need correcting against
+what actually happened:
+
+1. **"The reference gateway will fail ID-001 on its first collection" did NOT
+   materialise — and for the right reason.** ID-001 needs an `Agent` whose
+   `edges.runs_as` resolves to an api-key identity. The gateway creates no
+   `Agent` at all, so the rule has no subject and produces nothing. The intended
+   demonstration therefore has to come from somewhere else: the live run reported
+   11 findings, all of the `unknown_if` kind (ID-003 entitlement review date not
+   collected, ID-004 credential age not collected, SC-001 tool registry and
+   signature not collected). Posture reports `unknown` instead of passing on a
+   default, which is the behaviour the decision aimed for; "fails ID-001" was the
+   wrong prediction of how it would show.
+2. **The gateway can emit almost no edges, and that follows from the schema, not
+   from laziness.** `edges` exists on `Agent` and `Tool` only. With no `Agent`,
+   the gateway's sole edge is `Tool.edges.routed_via`, so the client -> model
+   relationship it does observe has nowhere to go in v0.1. The first
+   implementation tried `Consumer.edges` and the collector correctly dropped
+   those documents. If that relationship matters for posture, it needs a schema
+   decision, not a gateway change.

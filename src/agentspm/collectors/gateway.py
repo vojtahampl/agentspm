@@ -75,6 +75,11 @@ class GatewaySettings:
     scope: str = "posture-reader"
     page_limit: int = 100
     downgrade_to_declared: bool = False  # SEC-D2 switch
+    #: Staticky bearer token z promenne prostredi. **Nizsi trida nez OIDC** a je
+    #: to vedoma odchylka: attestovana cesta (client credentials) vyzaduje na
+    #: strane gateway registrovanou aplikaci, a dokud neexistuje, nedal by se feed
+    #: odzkouset vubec. Pouziva se jen tehdy, kdyz neni `token_url`.
+    static_token: str | None = None
 
     @classmethod
     def from_config(
@@ -91,6 +96,7 @@ class GatewaySettings:
             scope=str(config.get("scope") or "posture-reader"),
             page_limit=int(config.get("page_limit", 100)),
             downgrade_to_declared=bool(config.get("downgrade_to_declared", False)),
+            static_token=env.get(str(config.get("token_env") or "")) or None,
         )
 
 
@@ -159,11 +165,22 @@ class GatewayCollector:
             rng=rng,
         )
         self._validator = validator if validator is not None else DocumentValidator()
-        self._token_provider = (
-            token_provider
-            if token_provider is not None
-            else ClientCredentialsTokenProvider(self._http, settings)
-        )
+        if token_provider is not None:
+            self._token_provider: Callable[[], str] = token_provider
+        elif settings.static_token and not settings.token_url:
+            # Vedoma odchylka od kontraktu, viz `GatewaySettings.static_token`.
+            # Hlasi se pri kazdem sberu, aby se ve vystupu poznalo, ze data
+            # neprisla pres attestovanou identitu.
+            log.warning(
+                "gateway_static_token_in_use",
+                detail=(
+                    "posture feed cten statickym tokenem, ne OIDC client "
+                    "credentials — nizsi trida autentizace"
+                ),
+            )
+            self._token_provider = lambda: str(settings.static_token)
+        else:
+            self._token_provider = ClientCredentialsTokenProvider(self._http, settings)
 
     # -- inventory ----------------------------------------------------------------
 
