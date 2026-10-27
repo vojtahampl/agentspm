@@ -10,8 +10,12 @@ permissions:
   contents: read
 
 env:
-  OPA_VERSION: "1.21.2"
-  OPA_SHA256: "830ab11f61ffec760b5e19db0d7ad02bf037e13f5ef4d665faeaf17632177527"
+  # 1.21.2 -> 1.21.4 dne 27. 10. 2026: trivy nasel v pinnute binarce HIGH
+  # CVE-2026-111943 (crypto/x509 v go1.27.2, MITM pres nedouveryhodne
+  # intermediate certifikaty). 1.21.4 je postavena go1.27.3, tedy opravenou.
+  # Pin se nesnizuje — nizsi verze znamena vratit tu zranitelnost.
+  OPA_VERSION: "1.21.4"
+  OPA_SHA256: "2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630"
 
 jobs:
   lint:
