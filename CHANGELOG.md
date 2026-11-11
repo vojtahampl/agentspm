@@ -9,6 +9,18 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-11
+
+### Added
+- PyPI distribution via Trusted Publishing: `pip install agentspm` now works.
+  The release workflow's OIDC identity is the whole credential — no API
+  token exists anywhere. Installable artifacts (wheel + sdist) go to PyPI;
+  SBOM, SHA256SUMS and the Sigstore bundles stay on the GitHub Release.
+
+### Changed
+- Release gate: PT-1..PT-3 confirmed for v0.1.0 (consumer-side
+  `cosign verify-blob` from an independent machine returned Verified OK).
+
 ## [0.1.0] - 2026-11-11
 
 First public release line (v0.1 blueprint).
@@ -36,5 +48,6 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/vojtahampl/agentspm/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/vojtahampl/agentspm/releases/tag/v0.1.0

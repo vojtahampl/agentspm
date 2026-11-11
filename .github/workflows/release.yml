@@ -134,4 +134,17 @@ jobs:
           gh release create "${TAG}" dist/* \
             --target "${GITHUB_SHA}" \
             --title "agentspm ${TAG}" \
-            --notes "wheel + sdist, CycloneDX SBOM, SHA256SUMS, keyless cosign signatures (.sigstore.json bundles — verification: docs/ARCHITECTURE.md, Verifying release artifacts). Generated over synthetic fixtures; see docs/LANGUAGE.md for the claims rule."
+            --notes "wheel + sdist, CycloneDX SBOM, SHA256SUMS, keyless cosign signatures (.sigstore.json bundles — verification: docs/ARCHITECTURE.md, Verifying release artifacts). Generated over synthetic fixtures; see docs/LANGUAGE.md for the claims rule. Also on PyPI: pip install agentspm"
+
+      - name: publish to PyPI (Trusted Publishing — no token anywhere)
+        # The pending publisher on pypi.org is bound to exactly this workflow
+        # file + the `release` environment; the job's OIDC token is the whole
+        # credential. Only the installable artifacts go up — PyPI has no
+        # concept of SBOM/checksum sidecars, those live on the GitHub Release.
+        run: |
+          mkdir -p dist-pypi
+          cp dist/*.whl dist/*.tar.gz dist-pypi/
+          ls -l dist-pypi/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-pypi/
