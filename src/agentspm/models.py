@@ -113,6 +113,21 @@ class Edges(BaseModel):
     delegates_to: list[Urn] | None = None
 
 
+class ExternalRef(BaseModel):
+    """Pointer to the organization's system of record (CMDB/IGA/ITSM).
+
+    SEC-09: the URN-to-CMDB mapping needs a place to live. The pointer is an
+    ADDRESS, not a posture attribute — policies never read it, and no control
+    may depend on it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    system: str
+    id: str
+    url: str | None = None
+
+
 class AssetBase(BaseModel):
     """Common envelope of every asset document.
 
@@ -126,6 +141,7 @@ class AssetBase(BaseModel):
     schema_version: Literal["0.1"]
     name: str | None = None
     ai_act: AiActBlock | None = None
+    external_ref: ExternalRef | None = None
     source: Source
 
 
