@@ -94,6 +94,9 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # docs — service infrastructure, never a tenant identifier.
     "sigstore.dev",
     "creativecommons.org",
+    # Go module path of the vulnerable dependency documented in .trivyignore
+    # (CVE pointer, not an organization identifier).
+    "golang.org",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")

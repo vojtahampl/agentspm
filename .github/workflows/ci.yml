@@ -167,6 +167,9 @@ jobs:
           ignore-unfixed: true
           exit-code: "1" # NIKDY 0: brana, ktera nemuze selhat, nehlida nic
           format: table
+          # Explicitni cesta misto spolehani na default: kazda vyjimka MUSI
+          # byt v reviewovanem .trivyignore s duvodem a podminkou odstraneni.
+          trivyignores: .trivyignore
 
   language-lint:
     runs-on: ubuntu-latest

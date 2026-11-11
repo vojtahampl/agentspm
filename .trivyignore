@@ -1,0 +1,16 @@
+# Reviewed, TEMPORARY exceptions — each entry carries its reason and its
+# removal condition. An entry without either does not belong here.
+
+# CVE-2026-78661 — golang.org/x/net/html DoS, vendored inside the pinned OPA
+# binary (fix is in x/net v0.62.0).
+# Measured 2026-11-11: EVERY released OPA up to v1.22.3 (2026-11-10) still
+# vendors x/net v0.60.0 (`strings opa | grep x/net@`), so bumping the pin
+# cannot close this — there is nothing to bump to.
+# Impact in THIS deployment shape: OPA runs locally over the local policy
+# pack via `opa eval`; it parses no attacker-supplied HTML and listens on no
+# socket, so the DoS path has no entry point (SPM-INV-04 keeps collected
+# data out of policy inputs as instructions, and inputs are JSON, not HTML).
+# REMOVE when an OPA release vendors golang.org/x/net >= 0.62.0 — the OPA
+# pin bump then picks it up (pin lives in ci.yml + Containerfile, guarded by
+# tests/test_opa_pin_consistency.py).
+CVE-2026-78661
