@@ -9,7 +9,7 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-11-11
 
 First public release line (v0.1 blueprint).
 
