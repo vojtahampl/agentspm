@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to agentspm are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[PEP 440](https://peps.python.org/pep-0440/) / semantic intent.
+
+The release workflow refuses to cut a release whose version has no section
+in this file — release notes are written before the tag, not after.
+
+## [Unreleased]
+
+## [0.1.0] - unreleased
+
+First public release line (v0.1 blueprint).
+
+### Added
+- Pipeline: `scan` (collect -> validate -> merge -> derive) -> `evaluate`
+  (pinned OPA, fail-hard) -> `report` (redacted by default; full profile
+  never leaves the evidence store), plus `export` (age-encrypted snapshot,
+  >= 2 recipients), `doctor` (preflight checks) and `purge` (retention
+  enforcement over graph rows and full-profile reports, with an enforcement
+  marker in `meta`).
+- Vendor-neutral asset schema (URN identities, `additionalProperties: false`),
+  OPA policy pack with 13 tri-state controls (`unknown` != `fail`),
+  per-attribute provenance with trust classes (attested/declared).
+- Collectors: AI governance gateway (versioned contract, sha256-pinned),
+  Microsoft Entra ID (read-only, attribute whitelist doubling as `$select`,
+  `Directory.Read.All` forbidden).
+- Evidence-grade reporting: deterministic graph hash, pseudonymized redacted
+  profile as the only default leaving the evidence store, active retention
+  printed in the report header.
+- Release engineering: locked builds (uv), CycloneDX SBOM, SHA256SUMS,
+  keyless cosign signatures (Sigstore bundles, offline-verifiable),
+  offline install smoke test of the exact artifact.
+- Compliance documentation: PRIVACY.md (art. 6(1)(f) LIA, art. 30 template,
+  DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
+  anchors carrying `status: verify` until confirmed.
+
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vojtahampl/agentspm/releases/tag/v0.1.0

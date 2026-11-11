@@ -84,6 +84,16 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # CronJob reference manifest (B10) — a label prefix, not a domain of any
     # organization.
     "kubernetes.io",
+    # CHANGELOG.md format/versioning references (publication wave,
+    # 2026-11-11) — documentation-standard hosts, not organization
+    # identifiers.
+    "keepachangelog.com",
+    "peps.python.org",
+    # Sigstore keyless signing (P4): Fulcio/Rekor service hosts and the
+    # GitHub OIDC issuer referenced by release.yml and the verification
+    # docs — service infrastructure, never a tenant identifier.
+    "sigstore.dev",
+    "creativecommons.org",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")

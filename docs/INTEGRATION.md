@@ -209,27 +209,28 @@ whitelist for anything person-related, `raw_ref` as a pointer (never a
 payload), partial results instead of exceptions, and state via
 `CollectResult.state` (persisted by the runner).
 
-## 5. Release signing key (maintainers)
+## 5. Release signing (maintainers)
 
-The release workflow (`.github/workflows/release.yml`) signs artifacts with a
-**key-based** cosign signature while the repository is private (keyless
-signing would publish the project's existence in the Rekor transparency log —
-that switch is a publication-gate item, see `docs/RELEASE-GATE.md`).
+The release workflow (`.github/workflows/release.yml`) signs artifacts
+**keyless** (P4 decision, 2026-11-11): the job's GitHub OIDC token obtains a
+short-lived certificate from Fulcio, and each signature is recorded in the
+public Rekor transparency log and shipped as a `.sigstore.json` bundle next
+to its artifact.
 
-One-time setup — the workflow only *uses* the key, it never generates one:
+There is **no signing key**. Nothing to generate, store, back up, rotate or
+leak — the four-step key ceremony that used to live in this section is gone
+by design. What replaces it:
 
-```sh
-cosign generate-key-pair           # prompts for a password; writes cosign.key / cosign.pub
-```
-
-1. Store `cosign.key` as the **environment-scoped** GitHub Actions secret
-   `COSIGN_KEY` and the password as `COSIGN_PASSWORD`, both in a `release`
-   environment restricted to the default branch — never as repo-wide secrets.
-2. Commit nothing: the pre-commit hook blocks private-key material; `cosign.key`
-   must not exist inside the working tree.
-3. Back up the key pair **offline, age-encrypted** (`age -e -R <recipients>`)
-   to ≥ 2 recipients, consistent with the `agentspm export` rule.
-4. Publish `cosign.pub` to verifiers out of band; verification procedure is in
-   `docs/ARCHITECTURE.md` (Evidence & deployment).
-5. Plan rotation: generate a new pair, re-sign the latest release, retire the
-   old public key with a dated note.
+1. The `release` GitHub environment stays **branch-restricted to `main`**
+   and manual (`workflow_dispatch`): the environment gate, not a key, is
+   what prevents an unauthorized release.
+2. The workflow has `permissions: id-token: write` — that token IS the
+   signing identity. Treat changes to `release.yml` as security-sensitive
+   (the verified identity pins the workflow path).
+3. Accepted trade-off (documented, not silent): every release is publicly
+   visible in Rekor, including the repository name and workflow identity.
+   This is why the first keyless run happened at publication time; the
+   private phase used key-based signing with `--tlog-upload=false`.
+4. Consumer verification procedure: `docs/ARCHITECTURE.md`, "Verifying
+   release artifacts" — identity-pinned `cosign verify-blob --bundle`,
+   offline-capable, with `SHA256SUMS` as the tool-free fallback.

@@ -120,24 +120,33 @@ here.
 
 ### Verifying release artifacts (SBOM + cosign)
 
-Every release (private phase included) ships: the wheel, a CycloneDX SBOM,
-a `SHA256SUMS` file and key-based cosign signatures. Verify before use:
+Every release ships: the wheel, a CycloneDX SBOM, a `SHA256SUMS` file and
+**keyless** cosign signatures — one `.sigstore.json` bundle per artifact
+(P4 decision, 2026-11-11). There is no public key to distribute: the signing
+identity is the release workflow itself, certified by Fulcio and recorded in
+the public Rekor transparency log. Verify before use:
 
 ```sh
 sha256sum --check SHA256SUMS
 cosign verify-blob \
-  --key cosign.pub \
-  --signature agentspm-<version>-py3-none-any.whl.sig \
-  --insecure-ignore-tlog \
+  --bundle agentspm-<version>-py3-none-any.whl.sigstore.json \
+  --certificate-identity-regexp \
+    '^https://github.com/vojtahampl/agentspm/\.github/workflows/release\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   agentspm-<version>-py3-none-any.whl
 ```
 
-`cosign.pub` is distributed out of band by the maintainer (see
-`docs/INTEGRATION.md` section 5). The `--insecure-ignore-tlog` flag reflects
-the private phase: signatures are deliberately **not** uploaded to the public
-Rekor transparency log; the move to keyless signing with transparency-log
-inclusion is a publication-gate item. The SBOM is generated from the locked
-dependency set — diff it between releases as part of your change review.
+What you are trusting: GitHub's OIDC issuer and the pinned workflow identity
+(repo + workflow path), not a long-lived key that could leak. The bundle
+embeds the certificate and the Rekor inclusion proof, so this verification
+works **offline** — air-gapped consumers verify the downloaded bundle;
+`SHA256SUMS` remains as the tool-free fallback. The SBOM is generated from
+the locked dependency set — diff it between releases as part of your change
+review.
+
+Historical note: private-phase releases (before publication) were signed
+key-based with `--tlog-upload=false`, deliberately keeping the project out
+of the public transparency log until the publication decision.
 
 ### Exit / fork strategy
 

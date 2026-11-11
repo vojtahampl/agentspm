@@ -1,35 +1,45 @@
-# agentspm release (B10) — MANUAL ONLY (workflow_dispatch), private phase.
+# agentspm release (B10) — MANUAL ONLY (workflow_dispatch).
 #
-# Produces: wheel + sdist, CycloneDX SBOM, SHA256SUMS, key-based cosign
-# signatures, and a GitHub Release in this (private) repository. No PyPI, no
-# container registry push in the private phase (FR-D2 / publication gate).
+# Produces: wheel + sdist, CycloneDX SBOM, SHA256SUMS, KEYLESS cosign
+# signatures (Sigstore bundles), and a GitHub Release.
 #
-# Signing is KEY-BASED on purpose while the repository is private: keyless
-# signing would record the project in the public Rekor transparency log
-# (key -> keyless transition is a publication-gate item, docs/RELEASE-GATE.md
-# P4). For the same reason --tlog-upload=false below.
-#
-# Secrets (environment "release", branch-restricted — docs/INTEGRATION.md s.5):
-#   COSIGN_KEY      cosign private key (from `cosign generate-key-pair`;
-#                   this workflow only USES the key, it never generates one)
-#   COSIGN_PASSWORD password of that key
+# Signing is KEYLESS (P4 decision, 2026-11-11, maintainer): the job's GitHub
+# OIDC identity obtains a short-lived certificate from Fulcio and the
+# signature is recorded in the public Rekor transparency log. Consequences,
+# understood and accepted (docs/RELEASE-GATE.md P4):
+#   * there is NO private signing key — nothing to provision, leak or rotate;
+#   * every release is publicly visible in Rekor (repo + workflow identity);
+#     that is why the FIRST keyless run happens at publication time, not in
+#     the private phase (the earlier private-phase design was key-based with
+#     --tlog-upload=false for exactly this reason);
+#   * verification pins the WORKFLOW identity, not a public key:
+#       cosign verify-blob \
+#         --bundle <artifact>.sigstore.json \
+#         --certificate-identity-regexp \
+#           '^https://github.com/vojtahampl/agentspm/\.github/workflows/release\.yml@' \
+#         --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+#         <artifact>
+#     The .sigstore.json bundle carries the certificate + Rekor proof, so the
+#     verify step works OFFLINE (air-gapped consumers verify the downloaded
+#     bundle; SHA256SUMS remains as the key-free fallback).
 name: release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0-dev.1)"
+        description: "Release tag (e.g. v0.1.0 or v0.1.0-dev.1)"
         required: true
         type: string
 
 permissions:
   contents: write # create the GitHub Release
+  id-token: write # keyless signing: the OIDC token IS the signing identity
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    environment: release # scope the signing secrets to this job only (T-15)
+    environment: release # branch-restricted; keeps the manual gate (T-15)
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +49,43 @@ jobs:
             echo "releases are cut from main only (got ${GITHUB_REF_NAME})" >&2
             exit 1
           fi
+
+      - name: guard — tag must equal pyproject version (RR-10)
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'EOF'
+          import os, pathlib, re, sys, tomllib
+
+          tag = os.environ["TAG"]
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text())
+          version = project["project"]["version"]
+
+          # Tag convention vX.Y.Z[-dev.N]; pyproject is PEP 440 (X.Y.Z[.devN]).
+          normalized_tag = tag.removeprefix("v")
+          normalized_tag = re.sub(r"-dev\.?(\d+)$", r".dev\1", normalized_tag)
+          # bare "-dev" tags normalize to ".dev0", matching "0.1.0.dev0"
+          normalized_tag = re.sub(r"-dev$", r".dev0", normalized_tag)
+
+          if normalized_tag != version:
+              sys.exit(
+                  f"tag {tag!r} (normalized {normalized_tag!r}) does not match "
+                  f"pyproject version {version!r} — bump pyproject.toml first; "
+                  "one version, everywhere (RR-10)"
+              )
+          print(f"tag {tag} == pyproject {version}: OK")
+          EOF
+
+      - name: guard — CHANGELOG has an entry for this version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          base="${TAG#v}"; base="${base%%-dev*}"
+          if ! grep -q "^## \[${base}\]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no '## [${base}]' section — write the release notes first (RR-12)" >&2
+            exit 1
+          fi
+          echo "CHANGELOG entry for ${base}: OK"
 
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --locked
@@ -60,19 +107,26 @@ jobs:
       - name: install cosign
         uses: sigstore/cosign-installer@v3
 
-      - name: sign artifacts (key-based, no transparency-log upload)
-        env:
-          COSIGN_KEY: ${{ secrets.COSIGN_KEY }}
-          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      - name: sign artifacts (keyless, Sigstore bundle per artifact)
         run: |
           for artifact in dist/*.whl dist/*.tar.gz dist/*.cdx.json dist/SHA256SUMS; do
-            cosign sign-blob --yes --tlog-upload=false \
-              --key env://COSIGN_KEY \
-              --output-signature "${artifact}.sig" \
+            cosign sign-blob --yes \
+              --bundle "${artifact}.sigstore.json" \
               "${artifact}"
           done
 
-      - name: create GitHub Release (private repo => private release)
+      - name: verify what we just signed (the gate must be able to fail)
+        run: |
+          for artifact in dist/*.whl dist/*.tar.gz dist/*.cdx.json dist/SHA256SUMS; do
+            cosign verify-blob \
+              --bundle "${artifact}.sigstore.json" \
+              --certificate-identity-regexp \
+                '^https://github.com/vojtahampl/agentspm/\.github/workflows/release\.yml@' \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              "${artifact}"
+          done
+
+      - name: create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -80,4 +134,4 @@ jobs:
           gh release create "${TAG}" dist/* \
             --target "${GITHUB_SHA}" \
             --title "agentspm ${TAG}" \
-            --notes "Private-phase release: wheel + sdist, CycloneDX SBOM, SHA256SUMS, key-based cosign signatures (verify: docs/ARCHITECTURE.md, Evidence & deployment). Generated over synthetic fixtures; see docs/LANGUAGE.md for the claims rule."
+            --notes "wheel + sdist, CycloneDX SBOM, SHA256SUMS, keyless cosign signatures (.sigstore.json bundles — verification: docs/ARCHITECTURE.md, Verifying release artifacts). Generated over synthetic fixtures; see docs/LANGUAGE.md for the claims rule."
