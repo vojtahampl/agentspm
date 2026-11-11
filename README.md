@@ -30,6 +30,29 @@ mapping `status: verify` until a human with a compliance role confirms it).
   with a compliance role.
 - No web UI, no SaaS, no multi-tenant mode, no model artifact scanning.
 
+## Deployment model and identity providers — read this before a POC
+
+- **Self-hosted only.** There is no hosted or SaaS offering, and the tool
+  phones home to no one: one CLI, one SQLite file, your infrastructure.
+  That is a design decision for regulated environments, not a missing
+  feature.
+- **IdP coverage today — said out loud:** the only *implemented* identity
+  collector is **Microsoft Entra ID** (read-only, attribute-whitelisted).
+  The gateway posture collector is IdP-agnostic (versioned HTTP contract).
+  Other IdPs (Okta, Keycloak, on-prem AD) are a documented extension point
+  (`docs/INTEGRATION.md`, "adding a collector"), **not shipped code** —
+  if your estate lives in a different IdP, budget for writing a collector
+  before you expect identity posture results.
+
+## Support
+
+Actively developed, **solo maintainer** — support is best-effort via GitHub
+Issues; security reports go through the private channel in
+[SECURITY.md](SECURITY.md) (acknowledgement target 72 h). There is no SLA
+and no commercial support today. For procurement purposes this is
+*internally supported OSS*: plan your own operational ownership, the same
+way you would for any other tool you self-host.
+
 ## Scope vs. microsoft/agent-governance-toolkit
 
 The nearest OSS neighbor is the Microsoft Agent Governance Toolkit (MIT) — a
@@ -118,6 +141,14 @@ uv run mypy src/         # types (strict)
 
 ## License
 
-Code and the policy pack are licensed under **Apache-2.0** (see `LICENSE`).
-The final licensing layout (including docs/mappings) is confirmed at the
-publication gate (`docs/RELEASE-GATE.md`, item P8).
+- **Code and the OPA policy pack:** [Apache-2.0](LICENSE).
+- **Documentation and the compliance framework mappings** (`docs/`, the
+  NIS2/DORA/ZoKB/AI Act anchor tables in `docs/CONTROLS.md`):
+  [CC-BY-4.0](docs/LICENSE-CC-BY-4.0.txt). If you reuse the mappings,
+  attribute "the agentspm maintainers" and keep the `status: verify`
+  qualifiers — the attribution travels with the caveat, not instead of it.
+  The mappings are a reading aid, not legal advice; `status: verify` means
+  exactly that.
+
+Confirmed at the publication gate (`docs/RELEASE-GATE.md`, item P8,
+2026-11-11).

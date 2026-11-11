@@ -18,7 +18,7 @@ collected graph (that is the crown-jewel data of this tool — see
 
 This project has a **solo maintainer**; handling is **best effort**:
 
-- acknowledgement target: within 7 days,
+- acknowledgement target: within 72 hours,
 - triage + severity assessment: within 14 days,
 - fix or documented mitigation for confirmed issues: as capacity allows,
   prioritized by severity; you will be kept informed in the advisory thread.
