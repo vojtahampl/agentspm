@@ -19,6 +19,13 @@ flip time:
   procedure (`docs/ARCHITECTURE.md`, "Verifying release artifacts") from a
   machine that is not the build machine.
 
+**PT-1..PT-3 CONFIRMED for v0.1.0 (2026-11-11, maintainer):** PT-1 manual
+visibility flip done; PT-2 PyPI pending publisher registered for `agentspm`
+(release.yml + environment `release`) before any upload; PT-3 `cosign
+verify-blob --bundle` returned `Verified OK` for the v0.1.0 wheel on the
+maintainer's laptop (macOS, cosign 3.1.4) — a machine that is not the build
+machine, after an independent `sha256sum -c` pass.
+
 Owner legend: *maintainer* = Vojta (project owner), *CI* = enforced by an
 automated job in `.github/workflows/ci.yml`, *compliance reviewer* = a human
 with a legal/compliance role (maps_to confirmations).
