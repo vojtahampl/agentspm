@@ -89,6 +89,61 @@ service). If you need lifecycle governance and enforcement, use a toolkit
 like AGT at the enforcement layer; agentspm is the independent posture
 reading and audit-evidence layer next to it.
 
+## How it works
+
+agentspm pulls your estate from **read-only** sources into an asset graph,
+evaluates it against a pinned OPA policy pack, and renders an evidence-grade
+report. Tri-state by design: `pass`, `fail`, and `unknown` (a coverage gap —
+never counted as a failure).
+
+```mermaid
+flowchart LR
+    entra[("Entra ID<br/>Graph / attr-whitelist")]
+    gwfeed[("Gateway posture feed<br/>signed / pinned")]
+    git[("Git hosting")]
+
+    scan["scan<br/>collect / validate / merge"]
+    gph[("Asset graph<br/>SQLite / canonical / hashed")]
+    opa["evaluate<br/>OPA pinned / 13 tri-state controls"]
+    report["report<br/>md / json / SARIF (pseudonymized)"]
+    you["You read the report:<br/>fail = fix / unknown = blind spot / pass = ok"]
+
+    entra -->|"read-only"| scan
+    gwfeed -->|"read-only"| scan
+    git -->|"read-only"| scan
+    scan --> gph --> opa --> report --> you
+```
+
+### How it pairs with the gateway
+
+```mermaid
+flowchart TB
+    users["Users / apps / agents"]
+    providers["LLM providers"]
+    siem["SIEM"]
+    idp[("Your IdP — Entra")]
+    git[("Git hosting")]
+    dpo["Security team / DPO"]
+
+    subgraph A["Runtime enforcement — ai-governance-gateway"]
+        gw["Gateway<br/>SSO / DLP / policy / audit"]
+    end
+    subgraph B["Posture + evidence — agentspm (CLI, zero-infra)"]
+        spm["agentspm<br/>asset graph / OPA / report"]
+    end
+
+    users -->|"governed LLM calls"| gw
+    gw -->|"LLM"| providers
+    gw -->|"alerts"| siem
+    gw ==>|"signed posture feed<br/>sha256-pinned HTTP contract"| spm
+    idp -->|"read-only"| spm
+    git -->|"read-only"| spm
+    spm -->|"posture report<br/>md / json / SARIF"| dpo
+```
+
+*Each product stands alone (0 cross-imports); the only coupling is the
+versioned, sha256-pinned posture feed.*
+
 ## Quickstart (synthetic, no network)
 
 Runs the real pipeline against the built-in mock gateway — the output is
