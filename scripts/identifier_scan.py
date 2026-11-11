@@ -64,6 +64,10 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     "files.pythonhosted.org",
     "openpolicyagent.org",
     "json-schema.org",
+    # W3C SVG/XML namespace URI (xmlns="http://www.w3.org/2000/svg") in the
+    # README architecture diagrams (docs/img/*.svg) — a standards namespace
+    # host, not an organization identifier.
+    "w3.org",
     "github.com",
     "githubusercontent.com",
     # Microsoft Graph / Entra token endpoints: tenant-agnostic service
