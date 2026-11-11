@@ -46,6 +46,10 @@ WORKDIR /src
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src/ src/
 COPY schema/ schema/
+# The wheel force-includes policies/v0.1 (pip-only installs need the pack);
+# the build context must therefore carry it, or hatchling fails with
+# "Forced include not found" — found by the image-scan CI job on first build.
+COPY policies/ policies/
 
 # Build the agentspm wheel and collect the runtime dependency wheels into one
 # wheelhouse (the runtime stage installs offline from it). Dependencies are
