@@ -9,6 +9,29 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-11
+
+Fixes from an independent adoption review (external-evaluator perspective).
+
+### Added
+- The wheel now ships the **policy pack** alongside the schemas — a pip-only
+  install can run `evaluate` without a repository checkout (previously the
+  PyPI channel dead-ended on the product's core feature). Guarded by tests
+  that build the wheel and resolve the pack from a bare install.
+- `[project.urls]` metadata: the PyPI page now links Homepage, Repository,
+  Changelog and Security instead of being a dead end.
+- Quickstart: exact OPA download step (pinned version + sha256, matching the
+  container build) and the pseudonymization-key step the `report` command
+  needs — the previous quickstart failed on its third command.
+- Sample redacted report committed at `docs/examples/sample-redacted-report.md`.
+- README: honest public status (replacing a stale "private development"
+  note), a Problem section, and the pairing story with ai-governance-gateway.
+
+### Changed
+- INTEGRATION.md now states precisely what `doctor` checks about Graph scope
+  (configuration-level warning), instead of implying a token-level roles
+  inspection that does not exist.
+
 ## [0.1.1] - 2026-11-11
 
 ### Added
@@ -48,6 +71,7 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/vojtahampl/agentspm/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/vojtahampl/agentspm/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/vojtahampl/agentspm/releases/tag/v0.1.0

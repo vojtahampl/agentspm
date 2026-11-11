@@ -118,7 +118,7 @@ def verify_opa_binary(
 def find_policies_dir(
     config: Mapping[str, Any], env: Mapping[str, str] | None = None
 ) -> Path:
-    """Policy pack directory: env, config, cwd checkout, repo-relative."""
+    """Policy pack directory: env, config, cwd checkout, repo, packaged copy."""
     environment = env if env is not None else os.environ
     candidates: list[Path] = []
     if environment.get(ENV_POLICIES_DIR):
@@ -128,6 +128,8 @@ def find_policies_dir(
         candidates.append(Path(configured))
     candidates.append(Path("policies") / "v0.1")
     candidates.append(Path(__file__).resolve().parents[2] / "policies" / "v0.1")
+    # Packaged copy inside the wheel (pip-only installs, no checkout):
+    candidates.append(Path(__file__).resolve().parent / "policies" / "v0.1")
     for candidate in candidates:
         if (candidate / "rego").is_dir():
             return candidate

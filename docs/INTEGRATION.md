@@ -36,7 +36,11 @@ devices — directory-wide personal data the posture purpose does not need
 (data minimization, `docs/PRIVACY.md` section 6). Owner expansion works under
 `Application.Read.All` via `/applications/{id}/owners?$select=id,userPrincipalName`
 (ASSUM-01); the collector never requests more, and `agentspm doctor` warns
-when the token carries broader roles than expected.
+when the CONFIGURATION opts into broader scope without a recorded reason
+(`include_grants` without `include_grants_justification`). Doctor does not
+inspect the live token's roles — verifying what the tenant actually granted
+remains a check you do in the Entra portal (see the app registration steps
+above).
 
 **No write scope, ever.** Read-only is enforced by the app permissions in
 the tenant, not merely by collector code (INV-01): even a compromised or

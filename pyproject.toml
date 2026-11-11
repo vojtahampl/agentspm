@@ -3,7 +3,7 @@
 
 [project]
 name = "agentspm"
-version = "0.1.1"
+version = "0.1.2"
 description = "Agent Security Posture Management blueprint: vendor-neutral asset schema, OPA policy pack, read-only collectors, evidence-grade reporting. Posture, not enforcement."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -11,10 +11,11 @@ license = "Apache-2.0"
 authors = [{ name = "agentspm maintainers" }]
 keywords = ["agent-spm", "security-posture", "opa", "asset-graph", "evidence"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3.12",
   "Topic :: Security",
 ]
+
 
 # Core runtime dependencies of the v0.1 pipeline (B1/B2 uses pydantic, jsonschema,
 # structlog, pyyaml; typer/httpx/sqlmodel are the pinned foundations for the
@@ -47,6 +48,14 @@ dev = [
   "cyclonedx-bom>=7",
 ]
 
+# PyPI must not be a dead end (revalidation BIZ-03/ARCH-07): these links are
+# what a pypi.org visitor sees instead of author "agentspm maintainers"/None.
+[project.urls]
+Homepage = "https://github.com/vojtahampl/agentspm"
+Repository = "https://github.com/vojtahampl/agentspm"
+Changelog = "https://github.com/vojtahampl/agentspm/blob/main/CHANGELOG.md"
+Security = "https://github.com/vojtahampl/agentspm/blob/main/SECURITY.md"
+
 [project.scripts]
 agentspm = "agentspm.cli:app"
 
@@ -61,6 +70,11 @@ packages = ["src/agentspm"]
 # without a repo checkout (validate.find_schema_dir checks this location first).
 [tool.hatch.build.targets.wheel.force-include]
 "schema/v0.1" = "agentspm/schema/v0.1"
+# Ship the policy pack too: a pip-only install must be able to run
+# `evaluate` without a repo checkout (independent revalidation C5/TQ-02 —
+# the wheel used to carry schemas but not the very policies the product
+# evaluates, making the PyPI channel a dead end for the core feature).
+"policies/v0.1" = "agentspm/policies/v0.1"
 
 [tool.ruff]
 target-version = "py312"

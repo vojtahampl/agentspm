@@ -9,12 +9,30 @@ provenance, evaluates it against an auditable OPA/Rego policy pack
 map to EU frameworks (NIS2/ZoKB, DORA, AI Act, GDPR, ISO 27001/42001 — every
 mapping `status: verify` until a human with a compliance role confirms it).
 
-> **Status: private development, pre-alpha.** All examples, fixtures and demo
-> output are **synthetic only** (`example.com` / `contoso` domains,
+> **Status: public, v0.1 line (pre-1.0 — interfaces may still move).**
+> Install: `pip install agentspm` · releases carry keyless Sigstore
+> signatures (verification: `docs/ARCHITECTURE.md`). All examples, fixtures
+> and demo output are **synthetic only** (`example.com` / `contoso` domains,
 > documented synthetic GUIDs) — see the claims rule in `docs/LANGUAGE.md`.
 > No production data and no real tenant identifiers exist anywhere in this
 > repository or its history (enforced by `scripts/identifier_scan.py` in
 > hooks and CI).
+
+## The problem
+
+Organizations are deploying AI agents faster than anyone writes down what
+those agents ARE: which identities they run under, which credentials and
+data stores they can reach, and which enforcement point governs them. When
+an auditor (or an incident) asks, the answer today is tribal knowledge.
+agentspm turns that question into a scanned, evidence-grade report — without
+touching or enforcing anything.
+
+Works best next to an enforcement point such as
+[ai-governance-gateway](https://github.com/vojtahampl/ai-governance-gateway)
+(same author): the gateway enforces and emits a signed posture feed; agentspm
+reads it — together with your IdP — into one asset graph with provenance.
+Each product stands alone; the pairing is a versioned, sha256-pinned HTTP
+contract, not a dependency.
 
 ## What it is NOT
 
@@ -80,14 +98,34 @@ labeled *generated over synthetic fixtures*:
 uv sync                  # install (locked); includes the dev group the mock needs
 scripts/setup-hooks.sh   # MANDATORY for contributors: SEC-D5 pre-commit/pre-push hooks
 
-# evaluate refuses to run an unpinned OPA engine — pin the binary you trust:
+# 1) OPA engine — the one external binary. Download the exact version this
+#    repo pins (same version+sha256 the container build enforces):
+curl -sLo "$HOME/.local/bin/opa" \
+  "https://openpolicyagent.org/downloads/v1.21.4/opa_linux_amd64_static"
+echo "2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630  $HOME/.local/bin/opa" | sha256sum -c -
+chmod +x "$HOME/.local/bin/opa"
+
+# 2) evaluate refuses to run an unpinned OPA engine — pin the binary you trust:
 export AGENTSPM_OPA_PATH="$HOME/.local/bin/opa"
 export AGENTSPM_OPA_SHA256="$(sha256sum "$AGENTSPM_OPA_PATH" | cut -d' ' -f1)"
+
+# 3) report pseudonymizes by default and needs a key location — point it at
+#    a file; the key is auto-generated on first use (0600):
+export AGENTSPM_PSEUDO_KEY_PATH="$PWD/.agentspm-pseudo.key"
 
 uv run agentspm scan --collector mock-gateway   # collect -> validate -> merge -> derive
 uv run agentspm evaluate                        # pinned OPA, 13 tri-state controls
 uv run agentspm report --format md --out report.md   # redacted profile (default)
 ```
+
+Not ready to run anything yet? The exact output of this quickstart is
+committed as [docs/examples/sample-redacted-report.md](docs/examples/sample-redacted-report.md)
+— synthetic fixtures, redacted profile, the real renderer.
+
+Installed via `pip install agentspm` instead of a checkout? Everything above
+works the same (the wheel ships both the schemas and the policy pack); only
+the mock-gateway collector fixtures and the contributor hooks live in the
+repository.
 
 Also available: `--format json|sarif`, `agentspm export --encrypt
 age:<recipient>` (requires ≥ 2 recipients), and `agentspm doctor` as the
