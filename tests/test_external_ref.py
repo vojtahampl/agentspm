@@ -42,7 +42,9 @@ def test_external_ref_optional():
 
 def test_external_ref_requires_system_and_id():
     import pytest
-    with pytest.raises(Exception):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
         ASSET_ADAPTER.validate_python(_agent(external_ref={"system": "servicenow"}))
 
 
