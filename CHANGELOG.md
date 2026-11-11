@@ -9,6 +9,33 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-11
+
+Follow-ups from the final adoption audit (external-evaluator perspective).
+
+### Fixed
+- Container build from a release tag now succeeds: the wheel's force-included
+  `policies/` are copied in the builder stage. The v0.1.2 tag built the image
+  without the policy pack and failed with `FileNotFoundError`.
+
+### Added
+- `agentspm[demo]` optional dependency: the **mock-gateway** collector runs the
+  bundled FastAPI app in-process, so `scan --collector mock-gateway` works from
+  a plain `pip install`. Previously FastAPI was dev-group-only and the pip
+  quickstart exited 1 on its first collector command.
+- `scripts/run-tests.sh`: reproduces the CI `test` job locally (uv-locked
+  interpreter + sha256-pinned OPA) so the policy-control tests cannot silently
+  skip.
+- `CONTRIBUTING.md`.
+
+### Changed
+- `docs/INTEGRATION.md` section 4: adding a collector is a source-level
+  extension registered at import time — there is no runtime plugin discovery.
+  The guide no longer implies a config-only plugin, matching the registry.
+- README pip note corrected: the mock collector needs `agentspm[demo]`, and the
+  mock app ships in the wheel (it is not repo-only).
+
+
 ## [0.1.2] - 2026-11-11
 
 Fixes from an independent adoption review (external-evaluator perspective).

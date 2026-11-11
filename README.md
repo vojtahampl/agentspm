@@ -122,10 +122,11 @@ Not ready to run anything yet? The exact output of this quickstart is
 committed as [docs/examples/sample-redacted-report.md](docs/examples/sample-redacted-report.md)
 — synthetic fixtures, redacted profile, the real renderer.
 
-Installed via `pip install agentspm` instead of a checkout? Everything above
-works the same (the wheel ships both the schemas and the policy pack); only
-the mock-gateway collector fixtures and the contributor hooks live in the
-repository.
+Installed via `pip install agentspm` instead of a checkout? The schemas and
+the policy pack ship in the wheel, so `evaluate` and `report` run as-is. The
+**mock-gateway** collector additionally needs FastAPI (a test-only dependency
+kept out of the runtime): `pip install agentspm[demo]`, then drop the `uv run`
+prefix. Only the contributor hooks and the test suite are repo-only.
 
 Also available: `--format json|sarif`, `agentspm export --encrypt
 age:<recipient>` (requires ≥ 2 recipients), and `agentspm doctor` as the

@@ -30,3 +30,6 @@ requirements-audit.txt
 
 # scan by-products (freshness marker written next to the database)
 *.freshness.json
+
+# local OPA binary cache for scripts/run-tests.sh
+.opa-bin/

@@ -167,7 +167,9 @@ every run so the lower authentication class stays visible in the output.
 
 `src/agentspm/collectors/base.py` defines a structural `Collector` protocol;
 Entra is the first implementation, not a special case. A new IdP (or any
-read-only source) plugs in without touching the core pipeline:
+read-only source) plugs into the runner without changing the core
+pipeline — as a source-level extension, not a runtime plugin (see the
+caveat below the example):
 
 ```python
 """Example skeleton: a collector for another IdP."""
@@ -207,11 +209,20 @@ def build(config: Mapping[str, Any], env: Mapping[str, str]) -> ExampleIdpCollec
     return ExampleIdpCollector(config, env)
 ```
 
-Then add a config section under `collectors:` and enable it. Binding rules
-for any new collector: read-only API usage only, an explicit attribute
-whitelist for anything person-related, `raw_ref` as a pointer (never a
-payload), partial results instead of exceptions, and state via
-`CollectResult.state` (persisted by the runner).
+Then enable the collector in the deployment config under `collectors:`
+(`enabled: true` plus its settings). One load-bearing caveat the skeleton
+does **not** remove: the registry is populated at **import time**, and there
+is no entry-point or plugin-discovery mechanism — the built-in collectors
+are registered only because `src/agentspm/collectors/__init__.py` imports
+them. A collector you add this way therefore ships as a **source-level
+extension**: add the module *and its import* to the package and build your
+own wheel. The config file only enables and configures a collector that is
+already in the registry; it does not load one from disk, and
+`scan --collector <name>` fails with *unknown collector* until the module is
+imported. Binding rules for any new collector: read-only API usage only, an
+explicit attribute whitelist for anything person-related, `raw_ref` as a
+pointer (never a payload), partial results instead of exceptions, and state
+via `CollectResult.state` (persisted by the runner).
 
 ## 5. Release signing (maintainers)
 
