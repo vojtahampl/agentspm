@@ -126,6 +126,17 @@ The **active retention is printed in every report header**, so evidence and
 its retention commitment travel together. Configure in
 `deploy/agentspm.example.yaml` (`retention:`).
 
+**Enforcement is a command, not a promise:** `agentspm purge` deletes graph
+rows and full-profile reports older than the configured `retention.raw_days`
+(or an explicit `--older-than`), supports `--dry-run`, and records every real
+run as an enforcement marker in the database (`meta` key `purge:last`) — so
+an audit can show *when* retention was enforced, not merely that a policy
+existed. Schedule it (cron/systemd timer) at the cadence your retention
+record declares. Out of scope, by design: redacted reports you copied
+outside the evidence store, and the pseudonymization key/mapping (deleting
+the mapping would break linkability of reports still within retention — see
+section 8).
+
 ### Evidence vs. erasure
 
 Pseudonymization is what keeps the storage-limitation and erasure story

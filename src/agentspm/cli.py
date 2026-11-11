@@ -29,7 +29,7 @@ import tarfile
 import tempfile
 import uuid
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -63,6 +63,7 @@ from agentspm.report import (
     REPORT_FORMATS,
     REPORT_PROFILES,
     ReportError,
+    active_retention,
     build_report,
     load_controls,
     resolve_evidence_store,
@@ -519,6 +520,83 @@ def export(
 
 
 # -- doctor ---------------------------------------------------------------------
+
+
+# -- purge ----------------------------------------------------------------------
+
+
+def _parse_older_than(value: str) -> int:
+    """``90d`` / ``90`` -> days; anything else is a config error."""
+    text = value.strip().lower()
+    if text.endswith("d"):
+        text = text[:-1]
+    if not text.isdigit():
+        raise _fail(
+            f"invalid --older-than {value!r}: use a day count like 90 or 90d",
+            EXIT_CONFIG,
+        )
+    return int(text)
+
+
+@app.command()
+def purge(
+    older_than: Annotated[
+        str | None,
+        typer.Option(
+            "--older-than",
+            help="Age threshold in days (e.g. 90d). Default: retention.raw_days "
+            "from the config (the same number the report header prints).",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Count what would be deleted; delete nothing."),
+    ] = False,
+    config: ConfigOption = None,
+    db: DbOption = None,
+) -> None:
+    """Enforce the declared retention: delete graph rows and full-profile
+    reports older than the threshold (GAP-GDPR-08).
+
+    Scope: the graph database and ``<evidence_store>/reports/``. NOT covered:
+    redacted reports written outside the evidence store (the tool cannot know
+    where they live) and the pseudonymization key/mapping (deleting the mapping
+    would break linkability of reports still within retention). Rows without a
+    parseable timestamp are never deleted. A real purge writes an enforcement
+    marker into ``meta`` (key ``purge:last``).
+    """
+    from agentspm.purge import (
+        purge_report_files,
+        purge_store,
+        write_purge_marker,
+    )
+
+    cfg, _ = _load_cli_config(config)
+    retention = active_retention(cfg)
+    days = _parse_older_than(older_than) if older_than is not None else retention["raw_days"]
+    cutoff = datetime.now(tz=UTC) - timedelta(days=days)
+
+    store = GraphStore(_db_path(db, cfg))
+    result = purge_store(store, cutoff, dry_run=dry_run)
+    result.report_files = purge_report_files(
+        resolve_evidence_store(cfg), cutoff, dry_run=dry_run
+    )
+
+    verb = "would delete" if dry_run else "deleted"
+    typer.echo(
+        f"purge ({'dry run, ' if dry_run else ''}older than {days}d, "
+        f"cutoff {result.cutoff}):"
+    )
+    typer.echo(
+        f"  rows {verb}: assets={result.assets} contributions={result.contributions} "
+        f"edges={result.edges} provenance={result.provenance} findings={result.findings}"
+    )
+    typer.echo(f"  report files {verb}: {len(result.report_files)}")
+    for path in result.report_files:
+        typer.echo(f"    {path}")
+    if not dry_run:
+        write_purge_marker(store, result)
+        typer.echo("  enforcement marker written (meta key purge:last)")
 
 
 @app.command()
