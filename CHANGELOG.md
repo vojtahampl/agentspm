@@ -17,6 +17,13 @@ in this file — release notes are written before the tag, not after.
   then Power Platform / app-catalog enumeration) and names the v0.2 schema
   consequence for `trust_class`. README ("read this before a POC") and the
   threat model's out-of-scope list now state the boundary explicitly.
+- SPIKE-0001 (`docs/spikes/`): the Entra Agent ID read-surface verification
+  checklist from ADR-0005, now executable — the documentation gate passed
+  on 2026-11-24: `agentIdentity` is a Graph **v1.0** resource with a
+  dedicated app-only `AgentIdentity.Read.All` read scope and documented
+  `$select` support. The checklist covers consent, projection, pagination,
+  per-plane coverage (including the pre-Agent-ID legacy gap), owner
+  attribution scope, and the pipeline/schema consequences.
 
 ## [0.1.3] - 2026-11-11
 
