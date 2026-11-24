@@ -30,6 +30,15 @@ in this file — release notes are written before the tag, not after.
   travels in the `x-discovery` extension block, and discovered URNs use the
   `aid-<objectId>` namespace so URN-exact merge can never fold a discovered
   node into a declared one.
+- **Experimental** `entra-agent-id` discovery collector
+  (`src/agentspm/collectors/entra_agent_id.py`): enumerates Graph v1.0
+  `agentIdentity` objects (`AgentIdentity.Read.All` application permission
+  only) as *discovered* Agent nodes with an `x-discovery` block. Owner /
+  sponsor expansion is deliberately absent pending SPIKE-0001 D-1; no
+  control scores discovered nodes yet (sequencing in ADR-0006 §6) and the
+  collector is unverified against a live tenant until the spike passes.
+  Synthetic-fixture test suite included; config example in
+  `deploy/agentspm.example.yaml`.
 
 ## [0.1.3] - 2026-11-11
 

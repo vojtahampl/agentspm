@@ -23,6 +23,7 @@ import structlog
 
 from agentspm.collectors import (  # noqa: F401  (registration)
     entra,
+    entra_agent_id,
     gateway,
     gitrepo,
     mock_gateway,

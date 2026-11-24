@@ -23,6 +23,21 @@ collectors:
     # Read-only application permissions only (Application.Read.All;
     # DelegatedPermissionGrant.Read.All only when consent grants are in scope).
     # Directory.Read.All is forbidden. Full integration guide: docs/INTEGRATION.md (B9).
+  # EXPERIMENTAL discovery collector (ADR-0006) — unverified against a live
+  # tenant until SPIKE-0001 passes. Enumerates Entra Agent ID objects
+  # (user-created SaaS agents on Agent-ID-emitting planes) as *discovered*
+  # Agent nodes. Requires ONLY the dedicated AgentIdentity.Read.All
+  # application permission — a separate app registration is recommended.
+  # Pre-Agent-ID agents are structurally not visible here (per-plane claim).
+  entra-agent-id:
+    enabled: false
+    tenant_id: ${AGENTSPM_TENANT_ID}
+    client_id: ${AGENTSPM_AGENTID_CLIENT_ID}
+    client_certificate_path: ${AGENTSPM_AGENTID_CLIENT_CERT_PATH}
+    client_secret_env: AGENTSPM_AGENTID_CLIENT_SECRET
+    org: ${AGENTSPM_ORG}
+    graph_base_url: https://graph.microsoft.com
+    authority: https://login.microsoftonline.com
   gitrepo:
     enabled: false
     provider: gitlab # github | gitlab

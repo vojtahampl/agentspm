@@ -67,9 +67,14 @@ contract, not a dependency.
   **not discover** agents that end users create in vendor SaaS planes
   (e.g. Copilot Studio, M365 Copilot agents): those traverse no governed
   route and carry no tag, so they never enter the graph — and report
-  coverage cannot show that gap. If shadow-AI discovery is your first
-  requirement, budget for a discovery collector (direction and boundary:
-  `docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md`) or start
+  coverage cannot show that gap. An **experimental** `entra-agent-id`
+  discovery collector exists (ADR-0006): it enumerates Entra Agent ID
+  objects as *discovered* nodes, but it is **unverified against a live
+  tenant** until the SPIKE-0001 checklist passes, no control scores its
+  output yet, and it structurally cannot see agents created before the
+  Agent ID model. If shadow-AI discovery is your first requirement, read
+  `docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md` and
+  `docs/spikes/SPIKE-0001-entra-agent-id-read-surface.md` first, or start
   from your platform's own admin inventory.
 
 ## Support
