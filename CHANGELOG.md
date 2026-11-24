@@ -9,6 +9,15 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+### Added
+- ADR-0005: the discovery boundary for end-user-created SaaS agents
+  (Copilot Studio / M365 Copilot class). v0.1 inventory is declared +
+  attested, never discovered; the ADR fixes the declared/attested/discovered
+  vocabulary, ranks candidate discovery sources (Entra Agent ID spike first,
+  then Power Platform / app-catalog enumeration) and names the v0.2 schema
+  consequence for `trust_class`. README ("read this before a POC") and the
+  threat model's out-of-scope list now state the boundary explicitly.
+
 ## [0.1.3] - 2026-11-11
 
 Follow-ups from the final adoption audit (external-evaluator perspective).

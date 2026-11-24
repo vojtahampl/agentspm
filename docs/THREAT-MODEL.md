@@ -48,3 +48,12 @@ ready-made attack map.
 - LLM prompt injection against the pipeline — no LLM processes collected
   content in v0.1 (SPM-INV-04); the non-LLM injection remainder (reports,
   CSV) is covered under T-08.
+- **Discovery of agents end users create in vendor SaaS planes** (e.g.
+  Copilot Studio, M365 Copilot declarative agents). Such agents traverse no
+  governed enforcement point (no events → no shadow-agent evidence) and
+  carry no `agentspm:agent` tag, so neither v0.1 mechanism can see them;
+  the inventory is declared + attested, never discovered. Report coverage
+  cannot show this gap — it measures attributes of known assets, not
+  completeness of the asset set. Boundary and discovery direction:
+  ADR-0005; the compensating control today is the platform's own admin
+  inventory.

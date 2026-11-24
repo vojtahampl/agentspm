@@ -61,6 +61,16 @@ contract, not a dependency.
   (`docs/INTEGRATION.md`, "adding a collector"), **not shipped code** —
   if your estate lives in a different IdP, budget for writing a collector
   before you expect identity posture results.
+- **Discovery coverage today — said out loud:** the inventory is built from
+  what is *declared* (git manifests, the `agentspm:agent` tag in Entra) and
+  what is *attested* (enforcement-point posture events). agentspm does
+  **not discover** agents that end users create in vendor SaaS planes
+  (e.g. Copilot Studio, M365 Copilot agents): those traverse no governed
+  route and carry no tag, so they never enter the graph — and report
+  coverage cannot show that gap. If shadow-AI discovery is your first
+  requirement, budget for a discovery collector (direction and boundary:
+  `docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md`) or start
+  from your platform's own admin inventory.
 
 ## Support
 
