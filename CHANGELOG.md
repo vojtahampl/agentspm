@@ -24,6 +24,12 @@ in this file — release notes are written before the tag, not after.
   `$select` support. The checklist covers consent, projection, pagination,
   per-plane coverage (including the pre-Agent-ID legacy gap), owner
   attribution scope, and the pipeline/schema consequences.
+- ADR-0006: discovered membership is a document-level concept, orthogonal
+  to `trust_class` (which keeps its two values and its merge-precedence
+  job). v0.2 gets a core `membership` field; until then discovery metadata
+  travels in the `x-discovery` extension block, and discovered URNs use the
+  `aid-<objectId>` namespace so URN-exact merge can never fold a discovered
+  node into a declared one.
 
 ## [0.1.3] - 2026-11-11
 
