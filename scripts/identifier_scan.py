@@ -101,6 +101,16 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # Go module path of the vulnerable dependency documented in .trivyignore
     # (CVE pointer, not an organization identifier).
     "golang.org",
+    # Power Platform API host used by the power-platform collector
+    # (ADR-0007) and SPIKE-0002 — tenant-agnostic service infrastructure,
+    # never a tenant identifier (tenant-specific Dataverse URLs come only
+    # from configuration).
+    "powerplatform.com",
+    # Dataverse instance URL *shape* (`<org>.crm<N>.dynamics.com`)
+    # documented in SPIKE-0002 and the example config comment — the shape
+    # is Microsoft service infrastructure; concrete org hosts never appear
+    # in the repository.
+    "dynamics.com",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
