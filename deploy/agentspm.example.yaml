@@ -38,6 +38,34 @@ collectors:
     org: ${AGENTSPM_ORG}
     graph_base_url: https://graph.microsoft.com
     authority: https://login.microsoftonline.com
+  # EXPERIMENTAL discovery collector (ADR-0007) — unverified against a live
+  # tenant until SPIKE-0002 passes. Enumerates Copilot Studio agents (the
+  # Dataverse `bot` table) per environment as *discovered* Agent nodes.
+  # Use a dedicated app registration (no Graph permissions at all).
+  power-platform:
+    enabled: false
+    tenant_id: ${AGENTSPM_TENANT_ID}
+    client_id: ${AGENTSPM_POWERPLATFORM_CLIENT_ID}
+    client_certificate_path: ${AGENTSPM_POWERPLATFORM_CLIENT_CERT_PATH}
+    client_secret_env: AGENTSPM_POWERPLATFORM_CLIENT_SECRET
+    org: ${AGENTSPM_ORG}
+    authority: https://login.microsoftonline.com
+    # Minimal-consent mode (the default): list the Dataverse environments to
+    # read. The client needs only a per-environment application user with a
+    # read-only role on the `bot` table (ADR-0007 §3; provisioning:
+    # `pac admin create-service-principal --environment <id>`, then replace
+    # the default role — SPIKE-0002 A-2). Coverage = exactly these
+    # environments; the report says so.
+    environments:
+      - environment_id: ${AGENTSPM_POWERPLATFORM_ENV_ID}
+        url: ${AGENTSPM_POWERPLATFORM_ENV_URL} # https://<org>.crm<N>.dynamics.com
+    # Tenant-wide enumeration instead requires registering the client as a
+    # Power Platform *admin management application* — a credential the
+    # platform treats as Power Platform Administrator and cannot scope down.
+    # Explicit opt-in; reported as a warning on every run (ADR-0007 §3).
+    # Configure EITHER environments OR enumerate_environments, never both.
+    # enumerate_environments: true
+    # api_base_url: https://api.powerplatform.com
   gitrepo:
     enabled: false
     provider: gitlab # github | gitlab

@@ -39,6 +39,31 @@ in this file — release notes are written before the tag, not after.
   collector is unverified against a live tenant until the spike passes.
   Synthetic-fixture test suite included; config example in
   `deploy/agentspm.example.yaml`.
+- ADR-0007: the Power Platform discovery route. The purpose-built inventory
+  API is documented delegated-only (app-only returns 403), so the collector
+  reads each environment's Dataverse `bot` table instead; agent scope is
+  Copilot Studio agents only (apps/flows are a non-goal); two consent modes
+  with minimal consent (explicit environment list, per-environment
+  application user) as the default — the tenant-wide admin management
+  application cannot be scoped down and is an explicit, every-run-warned
+  opt-in; attribution stays a pseudonymous `systemuser` GUID (no
+  formatted-value annotations, no `systemuser` reads).
+- SPIKE-0002 (`docs/spikes/`): the Power Platform read-surface verification
+  checklist — the documentation gate passed on 2026-11-25 (environment
+  list endpoint and SP registration routes, `bot`-table source confirmed by
+  the first-party Copilot Studio Kit inventory reference, delegated-only
+  inventory API recorded with a standing route-switch re-check). Covers the
+  minimal read role, annotation absence on the wire, pagination, count
+  parity against the admin center, and attribution semantics.
+- **Experimental** `power-platform` discovery collector
+  (`src/agentspm/collectors/power_platform.py`): enumerates Copilot Studio
+  agents per Dataverse environment as *discovered* Agent nodes
+  (`x-discovery` block, `pp-<environmentId>-<botId>` URN namespace). One
+  token per audience, GET-only OData facade, `$select` minimization,
+  all-or-nothing partial semantics per run (ADR-0007 §6). Unverified
+  against a live tenant until SPIKE-0002 passes; no control scores
+  discovered nodes yet. Synthetic-fixture test suite included; config
+  example in `deploy/agentspm.example.yaml`.
 
 ## [0.1.3] - 2026-11-11
 

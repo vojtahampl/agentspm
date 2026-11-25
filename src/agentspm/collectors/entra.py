@@ -49,7 +49,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import jwt
@@ -183,8 +183,23 @@ class EntraSettings:
         return f"{self.graph_base_url}/.default"
 
 
+class ClientAssertionSettings(Protocol):
+    """Structural contract for :func:`build_client_assertion` (RFC 7523).
+
+    Any Microsoft-identity-platform collector settings object satisfies it
+    (Entra/Graph and Power Platform share the token endpoint and flow;
+    only the requested scope differs per audience).
+    """
+
+    @property
+    def client_id(self) -> str: ...  # pragma: no cover - protocol
+
+    @property
+    def token_url(self) -> str: ...  # pragma: no cover - protocol
+
+
 def build_client_assertion(
-    settings: EntraSettings,
+    settings: ClientAssertionSettings,
     pem_bytes: bytes,
     *,
     now: datetime,

@@ -72,10 +72,16 @@ contract, not a dependency.
   objects as *discovered* nodes, but it is **unverified against a live
   tenant** until the SPIKE-0001 checklist passes, no control scores its
   output yet, and it structurally cannot see agents created before the
-  Agent ID model. If shadow-AI discovery is your first requirement, read
-  `docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md` and
-  `docs/spikes/SPIKE-0001-entra-agent-id-read-surface.md` first, or start
-  from your platform's own admin inventory.
+  Agent ID model. A second **experimental** `power-platform` collector
+  (ADR-0007) enumerates Copilot Studio agents per Dataverse environment —
+  the purpose-built Power Platform inventory API is documented as
+  delegated-only (service principals receive 403), so the collector reads
+  the `bot` table per configured environment instead, and it is likewise
+  **unverified against a live tenant** until SPIKE-0002 passes. If
+  shadow-AI discovery is your first requirement, read
+  `docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md` and the
+  two spike checklists (`docs/spikes/`) first, or start from your
+  platform's own admin inventory.
 
 ## Support
 

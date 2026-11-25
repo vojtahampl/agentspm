@@ -35,6 +35,7 @@ manifest).
 | Committer/author identity of agent manifests | gitrepo collector (declared metadata) | provenance of declared configuration |
 | Pseudonymous identity ids in gateway events | gateway collector (chain-verified events) | linking observed runtime activity to inventoried identities |
 | Credential **metadata** (type, key id, validity window — never values) | Entra ID collector | ID-004 rotation check |
+| Pseudonymous creator reference (`systemuser` GUID, never a name — formatted-value annotations are not requested) | power-platform collector (experimental discovery, ADR-0007) | attribution of a discovered, undeclared agent to an accountable person once SPIKE-0002 D-1 decides the resolution cost |
 
 No special categories (art. 9) are collected by the tool itself. The
 `classification: special` label on data assets is a human-declared tag about

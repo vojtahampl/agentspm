@@ -56,6 +56,7 @@ ready-made attack map.
   cannot show this gap — it measures attributes of known assets, not
   completeness of the asset set. Boundary and discovery direction:
   ADR-0005; the compensating control today is the platform's own admin
-  inventory. (An experimental `entra-agent-id` discovery collector exists —
-  ADR-0006 — but stays out of scope of any posture claim until the
-  SPIKE-0001 live-tenant checklist passes.)
+  inventory. (Experimental discovery collectors exist — `entra-agent-id`,
+  ADR-0006, and `power-platform`, ADR-0007 — but both stay out of scope of
+  any posture claim until their live-tenant checklists pass: SPIKE-0001
+  and SPIKE-0002.)
