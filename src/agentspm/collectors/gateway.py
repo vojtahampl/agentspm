@@ -408,6 +408,7 @@ class GatewayCollector:
         # A stored state WITHOUT an epoch (a pre-0.2.0 state) against a gateway
         # that now reports one cannot be verified — re-anchoring is also the safe
         # choice (only when we hold a stored chain position that can be invalidated).
+        re_anchored = False
         if (
             stored_tail
             and fetch.epoch is not None
@@ -425,6 +426,7 @@ class GatewayCollector:
             )
             stored_tail = None
             fetch = self._fetch_events(headers, EPOCH_SINCE, None, frozenset())
+            re_anchored = True
 
         if fetch.truncated:
             warnings.append(
@@ -438,12 +440,21 @@ class GatewayCollector:
         new_state: dict[str, Any] = dict(previous)
         if new_etag:
             new_state[STATE_INVENTORY_ETAG] = new_etag
-        if fetch.new_tail:
-            new_state[STATE_EVENTS_TAIL] = fetch.new_tail
-        if fetch.new_since:
-            new_state[STATE_EVENTS_SINCE] = fetch.new_since
-        if fetch.epoch is not None:
+        if re_anchored:
+            # audit 2A6: the old tail/since belong to the OLD chain and must be
+            # dropped UNCONDITIONALLY after a re-anchor — even if the re-anchored
+            # feed is still empty — otherwise the stale tail under the new epoch
+            # gets every later batch rejected as truncation forever.
+            new_state[STATE_EVENTS_TAIL] = fetch.new_tail or None
+            new_state[STATE_EVENTS_SINCE] = fetch.new_since or EPOCH_SINCE
             new_state[STATE_CHAIN_EPOCH] = fetch.epoch
+        else:
+            if fetch.new_tail:
+                new_state[STATE_EVENTS_TAIL] = fetch.new_tail
+            if fetch.new_since:
+                new_state[STATE_EVENTS_SINCE] = fetch.new_since
+            if fetch.epoch is not None:
+                new_state[STATE_CHAIN_EPOCH] = fetch.epoch
 
         if items is None:  # 304 — previous snapshot is current; skip the merge
             log.info("gateway_inventory_unchanged", etag=new_etag)

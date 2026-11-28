@@ -148,20 +148,30 @@ def _load_cli_config(config_opt: Path | None) -> tuple[dict[str, Any], Path | No
 
 def _db_path(db_opt: Path | None, config: Mapping[str, Any]) -> Path:
     if db_opt is not None:
-        return db_opt
-    configured = config.get("database")
-    if isinstance(configured, str) and configured:
-        return Path(configured)
-    # No explicit DB: default INTO the evidence store (0700) when one is set,
-    # not the world-readable working directory — the graph DB holds personal
-    # data (audit A5). Falls back to the cwd only without an evidence store.
-    try:
-        evidence = resolve_evidence_store(config)
-    except Exception:
-        evidence = None
-    if evidence is not None:
-        return Path(evidence) / DEFAULT_DB
-    return Path(DEFAULT_DB)
+        path = db_opt
+    else:
+        configured = config.get("database")
+        if isinstance(configured, str) and configured:
+            path = Path(configured)
+        else:
+            # No explicit DB: default INTO the evidence store (0700) when one is
+            # set, not the world-readable working directory — the graph DB holds
+            # personal data (audit A5). Falls back to the cwd otherwise.
+            try:
+                evidence = resolve_evidence_store(config)
+            except Exception:
+                evidence = None
+            path = Path(evidence) / DEFAULT_DB if evidence is not None else Path(DEFAULT_DB)
+    # A missing parent directory otherwise surfaces as a raw sqlite
+    # "unable to open database file" traceback (audit 2A11); say it plainly.
+    parent = path.parent
+    if str(parent) not in ("", ".") and not parent.exists():
+        raise _fail(
+            f"database directory {parent} does not exist — create it (0700) or "
+            "point --db / evidence_store / AGENTSPM_EVIDENCE_STORE at an existing one",
+            EXIT_CONFIG,
+        )
+    return path
 
 
 def _freshness_path(db_path: Path) -> Path:

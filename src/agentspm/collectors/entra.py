@@ -58,12 +58,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding, load_pem_private_key
 
 from agentspm.collectors.base import (
+    MAX_PAGINATION_PAGES,
     CollectorConfigError,
     CollectorError,
     CollectorStats,
     CollectResult,
     HttpSettings,
     SharedHttpClient,
+    assert_same_origin,
     dedupe_documents,
     register_collector,
     require_str,
@@ -276,7 +278,16 @@ class GraphReadOnlyClient:
         require the header on the ``@odata.nextLink`` follow-ups too."""
         next_url: str | None = url
         next_params = params
+        pages = 0
         while next_url:
+            # nextLink comes from the response body — keep it on the same origin
+            # and bound the loop (audit 2A10).
+            assert_same_origin(url, next_url, collector=COLLECTOR_NAME)
+            pages += 1
+            if pages > MAX_PAGINATION_PAGES:
+                raise CollectorError(
+                    f"{COLLECTOR_NAME}: pagination exceeded {MAX_PAGINATION_PAGES} pages"
+                )
             response = self.get(next_url, params=next_params, extra_headers=extra_headers)
             if response.status_code != 200:
                 raise CollectorError(

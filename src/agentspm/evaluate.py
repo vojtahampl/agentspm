@@ -166,12 +166,14 @@ def policy_pack_hash(policies_dir: Path) -> str:
     """Content hash of the whole pack — the integrity witness a version string
     is not.
 
-    Covers every ``rego/*.rego`` file plus ``controls.yaml`` and
+    Covers every ``rego/**/*.rego`` file plus ``controls.yaml`` and
     ``capabilities.json``, each as ``<relative-path>\\0<bytes>`` concatenated in
     sorted path order. A swapped pack (e.g. three controls dropped) keeps the
     same ``policy_pack_version`` but changes this hash, so the report header
-    makes the swap visible (audit 0.1.5)."""
-    members: list[Path] = sorted((policies_dir / "rego").glob("*.rego"))
+    makes the swap visible (audit 0.1.5). Recurses into subdirectories because
+    OPA loads ``rego/`` recursively — a .rego dropped in ``rego/<sub>/`` would
+    otherwise execute without changing the pack hash (audit 2A7)."""
+    members: list[Path] = sorted((policies_dir / "rego").rglob("*.rego"))
     for name in ("controls.yaml", "capabilities.json"):
         member = policies_dir / name
         if member.is_file():

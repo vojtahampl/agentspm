@@ -9,6 +9,30 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-11-28
+
+Medium and low findings from the second independent clean-room audit (2A6–2A11).
+No schema change; gateway contract stays 0.2.0.
+
+### Fixed
+- **2A6:** after a chain-epoch re-anchor the gateway collector resets tail/since
+  unconditionally, so an idle instance (retention cleared its chain) no longer
+  deadlocks forever rejecting every batch as truncation.
+- **2A7:** `policy_pack_hash` recurses into `rego/` subdirectories (OPA loads
+  them) — a `.rego` dropped in `rego/<sub>/` can no longer execute without
+  changing the pack hash in the report header.
+- **2A8:** SARIF `trust_class` uses the finding-level label (decisive inputs'
+  provenance), matching md/json — a machine consumer is no longer told a
+  declared-decided finding is attested.
+- **2A9:** `report` refuses findings whose `scan_id` differs from the header
+  (a newer `scan` without a fresh `evaluate`) instead of stitching a new header
+  onto stale findings.
+- **2A10:** collectors follow an `@odata.nextLink` only on the same scheme+host
+  as the first request and bound the page count — a tampered feed cannot
+  redirect the bearer-token call elsewhere or loop forever.
+- **2A11:** a missing database / evidence-store directory fails with a readable
+  one-line error, not a sqlite traceback.
+
 ## [0.1.7] - 2026-11-28
 
 Security and correctness fixes from a second, independent clean-room audit
@@ -329,7 +353,8 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/vojtahampl/agentspm/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/vojtahampl/agentspm/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/vojtahampl/agentspm/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...v0.1.5

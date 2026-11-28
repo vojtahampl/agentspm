@@ -91,7 +91,13 @@ def _result(
         "properties": {
             "result": result,
             "severity": severity,
-            "trust_class": str(finding["source"].get("trust_class", "declared")),
+            # Use the finding-level label computed from the decisive inputs'
+            # provenance (same as md/json), not the asset source block — SARIF
+            # feeds code-scanning, so an attested label on a declared-decided
+            # finding would mislead a machine consumer (audit 2A8).
+            "trust_class": str(
+                finding.get("trust_class", finding["source"].get("trust_class", "declared"))
+            ),
         },
     }
     if control_id in rule_index:
