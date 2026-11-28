@@ -9,6 +9,19 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+### Added
+- **Google Cloud Vertex AI discovery collector (`gcp-vertex`, EXPERIMENTAL).**
+  Enumerates Vertex AI Agent Engine instances (`reasoningEngines.list`) as
+  discovered Agent nodes, surfacing each engine's runtime identity
+  (`spec.serviceAccount` / `spec.identityType` — shared service agent vs.
+  dedicated Agent Identity). Read-only; `declared` trust (merge precedence
+  only); `gcp-<engineId>` URNs never collide with declared agents. Auth is a
+  short-lived OAuth token from `AGENTSPM_GCP_ACCESS_TOKEN` (the service-account
+  JWT exchange is a follow-up). Tested at the request-shape level with a mock
+  transport; **live acceptance against a real project is not yet verified**.
+  (AWS Bedrock AgentCore discovery is the next plane — it needs SigV4 signing,
+  tracked separately.)
+
 ## [0.1.8] - 2026-11-28
 
 Medium and low findings from the second independent clean-room audit (2A6–2A11).

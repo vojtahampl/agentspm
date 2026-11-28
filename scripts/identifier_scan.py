@@ -20,8 +20,9 @@ scan id      44444444-4444-4444-8444-444444444444
 nil UUID     00000000-0000-0000-0000-000000000000
 ===========  ========================================
 
-Allowed e-mail/UPN domains: example.com / example.org / example.net and
-contoso.com (including subdomains).
+Allowed e-mail/UPN domains: example.com / example.org / example.net,
+contoso.com, and gserviceaccount.com (GCP service-account infrastructure),
+including subdomains.
 
 Modes:
   (default)   scan the git worktree (tracked files; falls back to a directory
@@ -54,6 +55,14 @@ ALLOWED_EMAIL_DOMAINS: tuple[str, ...] = (
     "example.org",
     "example.net",
     "contoso.com",
+    # Google Cloud service-account e-mail domain
+    # (<name>@<project>.iam.gserviceaccount.com) referenced by the gcp-vertex
+    # collector (ADR-0005). Tenant-agnostic service infrastructure, the GCP
+    # analog of the dynamics.com Dataverse shape below: the project segment is
+    # the tenant identifier and never a concrete customer project in-repo —
+    # fixtures use the canonical synthetic `contoso` org and Google's own
+    # managed `gcp-sa-*` service-agent names.
+    "gserviceaccount.com",
 )
 
 # DEFAULT-DENY domain policy. Non-synthetic entries below are infrastructure
@@ -111,6 +120,11 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     # is Microsoft service infrastructure; concrete org hosts never appear
     # in the repository.
     "dynamics.com",
+    # Google Cloud Vertex AI API host (`<region>-aiplatform.googleapis.com`)
+    # used by the gcp-vertex collector (ADR-0005) — regional service
+    # infrastructure, never a tenant identifier; the GCP analog of
+    # microsoft.com / powerplatform.com above.
+    "googleapis.com",
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
