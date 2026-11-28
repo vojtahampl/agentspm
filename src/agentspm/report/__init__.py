@@ -221,6 +221,16 @@ def build_report(
         }
         for row in store.list_findings()
     ]
+    # A report must describe the graph its findings were evaluated over: if a
+    # newer `scan` ran without a fresh `evaluate`, the header scan_id advances
+    # while the stored findings still carry the previous one (audit 2A9).
+    stale_scan_ids = {f["scan_id"] for f in findings if f["scan_id"] != scan_id}
+    if stale_scan_ids:
+        raise ReportError(
+            f"findings were evaluated over a different scan ({sorted(stale_scan_ids)}) "
+            f"than the current scan {scan_id!r} — run `agentspm evaluate` before "
+            "`report`"
+        )
     # Trust label from the decisive inputs' provenance, not the asset source.
     inputs_by_control: dict[str, list[str]] = {}
     for control in controls or []:
