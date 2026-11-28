@@ -11,6 +11,28 @@ Versioning rules:
   new endpoints);
 - **major** — anything a conforming client or server could break on.
 
+## 0.2.0 — 2026-11-28
+
+Backwards-compatible additions driven by the 2026-11-28 integration audit
+(contract file moved to `contracts/gateway/v0.2/openapi.yaml`; 0.1.0 remains
+valid for legacy producers — every addition is optional):
+
+- `PostureEvent.attested` (optional boolean) — true only when the declaring
+  client held a registration for the exact client-and-URN pair at declaration
+  time. Consumers MUST NOT record attested provenance from events without
+  `attested: true`; `agent_id` alone is an unverified caller claim.
+- `GET /posture/events` response headers:
+  - `X-Posture-Chain-Epoch` — opaque chain identity; a change means the
+    producer legitimately rebuilt the chain (retention purge, projection
+    version bump). Consumers MUST re-anchor from genesis instead of
+    reporting tampering.
+  - `X-Posture-Events-Truncated: true` — the stream is missing newer events
+    (server-side window exceeded); consumers MUST surface a degradation
+    warning.
+- `since` description now documents the second-granularity boundary and the
+  recommended client overlap (minus one second + record_hash dedup), closing
+  the same-second permanent-desync scenario.
+
 ## 0.1.0 — 2026-10-16
 
 Initial contract (`contracts/gateway/v0.1/openapi.yaml`):

@@ -14,7 +14,7 @@ consumer of the approved-agents list, so a shared interface is unavoidable.
 
 ## Decision
 
-- **agentspm owns the OpenAPI contract** (`contracts/gateway/v0.1/openapi.yaml`,
+- **agentspm owns the OpenAPI contract** (`contracts/gateway/v0.2/openapi.yaml`,
   arriving in B5): semantic versioning plus a changelog, covering
   `/posture/inventory`, `/posture/events`, `/posture/agents`.
 - The **gateway vendors a pinned copy** of the contract: a vendor script copies

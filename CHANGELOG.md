@@ -9,7 +9,53 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-28
+
+Supersedes the prepared-but-unreleased 0.1.3 (its contents ship here) and
+adds the gateway-integration fixes from the 2026-11-28 audit. Consumes
+gateway contract **0.2.0**.
+
 ### Added
+- Gateway event provenance now gates on attestation. The derive stage records
+  `last_seen`, `uses_model` and routing evidence only from events the gateway
+  attested (`attested: true`) and, for the edges, only for `decision="allow"`;
+  a known-but-unattested declaration is recorded in `meta`
+  (`unattested_declarations`) and surfaced in the report instead of being
+  trusted. A caller-declared `X-Agent-Id` is a claim, not a measurement, so it
+  can no longer forge another agent's posture (audit finding Z2).
+- Gateway collector honours contract 0.2.0: it reads `X-Posture-Chain-Epoch`
+  and, on an epoch change (a legitimate retention purge or projection bump on
+  the gateway), re-anchors the event chain from genesis with a warning instead
+  of rejecting every subsequent batch as tampering forever (audit Z1/N2). It
+  also re-fetches `since` with a one-second overlap and dedups by
+  `record_hash`, so an event written in the same second as the last read can
+  no longer vanish and look like tail truncation (audit N1); and it turns the
+  `X-Posture-Events-Truncated` header into a feed-degradation warning (N3).
+- The report (MD) now has a **Collector warnings** section and an
+  **Unattested agent declarations** section, so a tamper/degradation warning
+  or an unverified declaration is visible in the human-read output, not only
+  in JSON coverage and the logs (audit S7).
+- The static-token auth downgrade is now recorded in `CollectResult.warnings`
+  (hence in freshness and the report), not just in the logs (audit N8).
+
+### Changed
+- Gateway contract moved to `contracts/gateway/v0.2/openapi.yaml` (minor,
+  backwards-compatible additions — see `contracts/CHANGELOG.md`): optional
+  `PostureEvent.attested`, the two `/posture/events` response headers, and the
+  documented `since` overlap guidance.
+- Event-sourced `tool_id` now derives from the MCP server **name**, matching
+  the inventory, so events and inventory can be joined on the same Tool URN
+  (audit N5).
+
+### Fixed
+- Documentation corrected against the code (audit): `docs/ARCHITECTURE.md` now
+  lists the `purge` CLI command and the two discovery collectors and no longer
+  claims a doctor token-claims check; `docs/PRIVACY.md` no longer states the
+  gitrepo collector reads committer/author identity (it reads tree + content
+  only); README/CHANGELOG describe the real, safe handling of discovered nodes
+  in policy evaluation.
+
+### Added — discovery (prepared in 0.1.3)
 - ADR-0005: the discovery boundary for end-user-created SaaS agents
   (Copilot Studio / M365 Copilot class). v0.1 inventory is declared +
   attested, never discovered; the ADR fixes the declared/attested/discovered
@@ -34,9 +80,12 @@ in this file — release notes are written before the tag, not after.
   (`src/agentspm/collectors/entra_agent_id.py`): enumerates Graph v1.0
   `agentIdentity` objects (`AgentIdentity.Read.All` application permission
   only) as *discovered* Agent nodes with an `x-discovery` block. Owner /
-  sponsor expansion is deliberately absent pending SPIKE-0001 D-1; no
-  control scores discovered nodes yet (sequencing in ADR-0006 §6) and the
-  collector is unverified against a live tenant until the spike passes.
+  sponsor expansion is deliberately absent pending SPIKE-0001 D-1.
+  Discovered nodes enter policy evaluation and can surface as `unknown`
+  findings; no control derives a pass or fail from a discovered node alone —
+  dedicated discovered-node controls wait for v0.2 (sequencing in
+  ADR-0006 §6) — and the collector is unverified against a live tenant
+  until the spike passes.
   Synthetic-fixture test suite included; config example in
   `deploy/agentspm.example.yaml`.
 - ADR-0007: the Power Platform discovery route. The purpose-built inventory
@@ -61,9 +110,11 @@ in this file — release notes are written before the tag, not after.
   (`x-discovery` block, `pp-<environmentId>-<botId>` URN namespace). One
   token per audience, GET-only OData facade, `$select` minimization,
   all-or-nothing partial semantics per run (ADR-0007 §6). Unverified
-  against a live tenant until SPIKE-0002 passes; no control scores
-  discovered nodes yet. Synthetic-fixture test suite included; config
-  example in `deploy/agentspm.example.yaml`.
+  against a live tenant until SPIKE-0002 passes; discovered nodes enter
+  policy evaluation and can surface as `unknown` findings, never a pass
+  or fail on their own (dedicated controls deferred to v0.2, ADR-0006 §6).
+  Synthetic-fixture test suite included; config example in
+  `deploy/agentspm.example.yaml`.
 
 ## [0.1.3] - 2026-11-11
 
@@ -154,7 +205,9 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4
+[0.1.3]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4
 [0.1.2]: https://github.com/vojtahampl/agentspm/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/vojtahampl/agentspm/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/vojtahampl/agentspm/releases/tag/v0.1.0

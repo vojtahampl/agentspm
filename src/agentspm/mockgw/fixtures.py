@@ -171,6 +171,7 @@ def event_bodies() -> list[dict[str, Any]]:
             "tool_id": None,
             "enforcement_id": ENFORCEMENT_URN,
             "decision": "allow",
+            "attested": True,
         },
         {
             "time": "2026-10-15T17:22:00Z",
@@ -182,6 +183,7 @@ def event_bodies() -> list[dict[str, Any]]:
             "tool_id": TOOL_URN,
             "enforcement_id": ENFORCEMENT_URN,
             "decision": "allow",
+            "attested": True,
         },
         {
             "time": "2026-10-15T17:23:00Z",
@@ -193,6 +195,7 @@ def event_bodies() -> list[dict[str, Any]]:
             "tool_id": None,
             "enforcement_id": ENFORCEMENT_URN,
             "decision": "deny",
+            "attested": False,
         },
         {
             "time": "2026-10-15T17:24:00Z",
@@ -204,6 +207,7 @@ def event_bodies() -> list[dict[str, Any]]:
             "tool_id": None,
             "enforcement_id": ENFORCEMENT_URN,
             "decision": "allow",
+            "attested": True,
         },
     ]
 

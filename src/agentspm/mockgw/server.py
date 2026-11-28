@@ -1,6 +1,6 @@
 """FastAPI mock implementing the gateway contract — TEST INFRASTRUCTURE ONLY.
 
-Faithful to ``contracts/gateway/v0.1/openapi.yaml`` over synthetic fixtures:
+Faithful to ``contracts/gateway/v0.2/openapi.yaml`` over synthetic fixtures:
 OIDC client-credentials auth (401/403 branches), cursor pagination with
 strong ETag/304, hash-chained JSONL events, and the ES256-signed
 approved-agents list with monotonic ``iat``.
@@ -44,6 +44,11 @@ class MockGatewaySettings:
     base_iat: int | None = None
     #: Approved-list lifetime; must stay within the 26 h contract bound.
     list_lifetime_seconds: int = 24 * 3600
+    #: X-Posture-Chain-Epoch value (contract 0.2.0). Change it between requests
+    #: to simulate a legitimate chain rebuild (retention purge / projection bump).
+    chain_epoch: str = "2.0"
+    #: Emit X-Posture-Events-Truncated: true (server window exceeded).
+    events_truncated: bool = False
     documents: list[dict[str, Any]] = field(default_factory=fixtures.inventory_documents)
     events: list[dict[str, Any]] = field(
         default_factory=lambda: fixtures.build_event_chain(fixtures.event_bodies())
@@ -159,7 +164,12 @@ def create_app(
         elif cfg.tamper_mode == "truncated_tail" and served:
             served = served[:-1]
         lines = "".join(canonical_json(event) + "\n" for event in served)
-        return PlainTextResponse(content=lines, media_type="application/x-ndjson")
+        headers = {"X-Posture-Chain-Epoch": cfg.chain_epoch}
+        if cfg.events_truncated:
+            headers["X-Posture-Events-Truncated"] = "true"
+        return PlainTextResponse(
+            content=lines, media_type="application/x-ndjson", headers=headers
+        )
 
     @app.get("/posture/agents")
     def get_approved_agents(

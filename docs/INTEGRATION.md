@@ -117,7 +117,7 @@ principal are your detection channel: review them for unexpected activity.
 ## 3. gateway collector
 
 Point it at an enforcement point implementing the posture read contract
-(`contracts/gateway/v0.1/openapi.yaml`):
+(`contracts/gateway/v0.2/openapi.yaml`):
 
 - OIDC client credentials with the `posture-reader` scope — a dedicated
   machine client on the gateway side, never a user/admin credential.

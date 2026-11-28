@@ -7,8 +7,8 @@ file is the evidence snapshot. Posture, never enforcement (SPM-INV-01).
 ## Pipeline
 
 ```
-   +----------------------+
-   |      collectors      |   read-only: entra | gitrepo | gateway | mock-gateway
+   +----------------------+   read-only: entra | gitrepo | gateway | mock-gateway
+   |      collectors      |   + experimental discovery: entra-agent-id | power-platform
    +----------+-----------+   (Collector protocol, FR-D5 — pluggable)
               | raw asset documents + provenance (+ chain-verified events)
               v
@@ -34,9 +34,13 @@ file is the evidence snapshot. Posture, never enforcement (SPM-INV-01).
                               retention, coverage %, verify disclaimer
 ```
 
-CLI: `agentspm scan | evaluate | report | export | doctor`
+CLI: `agentspm scan | evaluate | report | export | purge | doctor`
 (`src/agentspm/cli.py`). `export` produces an age-encrypted snapshot (≥ 2
-recipients required); `doctor` is the deployment preflight.
+recipients required); `purge` enforces the declared retention — it deletes
+graph rows and full-profile reports older than the raw tier, sweeps orphaned
+provenance/findings rows, and records every real run as an enforcement
+marker (`meta` key `purge:last`; see `src/agentspm/purge.py`); `doctor` is
+the deployment preflight.
 
 ## Components
 
@@ -62,7 +66,7 @@ the wheel so validation works without a repo checkout.
 | Asset graph | `schema/v0.1/agentspm.schema.json` (`urn:agentspm:schema:asset:v0.1`) | collectors → validate/merge (8 node kinds, 9 edge types, mandatory provenance, optional declared-only `ai_act`) |
 | Findings | `schema/v0.1/findings.schema.json` (`urn:agentspm:schema:findings:v0.1`) | policy pack → reporter |
 | Controls metadata | `policies/v0.1/controls.yaml` | policy pack → generated `docs/CONTROLS.md` + report anchors |
-| Gateway posture read | `contracts/gateway/v0.1/openapi.yaml` (semver + `contracts/CHANGELOG.md`) | gateway collector ↔ any conforming enforcement point; agentspm owns the contract, a gateway vendors it with a sha256 pin (ADR-0002) |
+| Gateway posture read | `contracts/gateway/v0.2/openapi.yaml` (semver + `contracts/CHANGELOG.md`) | gateway collector ↔ any conforming enforcement point; agentspm owns the contract, a gateway vendors it with a sha256 pin (ADR-0002) |
 
 ## Invariants (SPM-INV namespace)
 
@@ -84,7 +88,7 @@ here.
 | SPM-INV-09 | Blueprint repo has no code/runtime dependency on the gateway; only the versioned contract is shared | CI runs with no gateway checkout or network (AK-13); ADR-0002 |
 | SPM-INV-10 | No live-tenant artifact in the repo, fixtures or CI logs — synthetic identifiers only | `scripts/identifier_scan.py` (pre-commit, CI worktree + full history) |
 | SPM-INV-11 | Publication happens only through a green publication gate | `docs/RELEASE-GATE.md` section 2 + PT-1..3 |
-| SPM-INV-12 | Collector identity: dedicated app registration, read-only application permissions only; `Directory.Read.All` and write scopes never; never shared with another service | tenant configuration (see `docs/INTEGRATION.md`); `doctor` token-claims check |
+| SPM-INV-12 | Collector identity: dedicated app registration, read-only application permissions only; `Directory.Read.All` and write scopes never; never shared with another service | tenant configuration (see `docs/INTEGRATION.md`); `doctor` configuration check (warns on `include_grants` without a recorded justification — it never inspects live token claims; verify granted roles in the Entra portal) |
 | SPM-INV-13 | A machine-auth read surface on the gateway never shares auth dependencies with SSO/admin surfaces and returns only redacted projections | gateway-side condition (mapper go/no-go); recorded here because the contract consumer relies on it |
 
 ## Evidence & deployment in a regulated entity

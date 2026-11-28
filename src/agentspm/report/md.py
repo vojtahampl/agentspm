@@ -157,6 +157,37 @@ def render_md(report: dict[str, Any], controls: list[dict[str, Any]] | None = No
         lines += [f"- {md_escape(agent_id)}" for agent_id in shadow]
         lines.append("")
 
+    unattested = coverage.get("unattested_declarations") or []
+    if unattested:
+        lines += ["### Unattested agent declarations", ""]
+        lines += [
+            "These inventoried agents acted under a caller-declared `X-Agent-Id` "
+            "that the gateway did NOT attest (no registered client-and-URN pair). "
+            "The declaration is a claim, not a measurement, so it contributes no "
+            "`last_seen`, `uses_model` or routing evidence.",
+            "",
+        ]
+        lines += [f"- {md_escape(agent_id)}" for agent_id in unattested]
+        lines.append("")
+
+    # Collector warnings (RR-04 anti-injection escaping applies — e.g. a tamper
+    # or feed-degradation warning must be visible in the human-read output, not
+    # only in JSON coverage and the logs).
+    collectors = coverage.get("collectors") or {}
+    collector_warnings = [
+        (name, warning)
+        for name in sorted(collectors)
+        for warning in (collectors[name].get("warnings") or [])
+    ]
+    if collector_warnings:
+        lines += ["### Collector warnings", ""]
+        lines += ["| Collector | Warning |", "|---|---|"]
+        lines += [
+            f"| {md_escape(name)} | {md_escape(warning)} |"
+            for name, warning in collector_warnings
+        ]
+        lines.append("")
+
     findings = report["findings"]
     for result, heading, note in (
         ("fail", "Findings — fail", None),

@@ -1,6 +1,6 @@
 """Mock posture gateway — TEST INFRASTRUCTURE ONLY.
 
-Implements ``contracts/gateway/v0.1/openapi.yaml`` over synthetic fixtures so
+Implements ``contracts/gateway/v0.2/openapi.yaml`` over synthetic fixtures so
 the contract tests (and later the gateway collector) have a counterparty
 inside this repo (ADR-0002, ASSUM-05). It is **not** part of the runtime
 pipeline: FastAPI/uvicorn are dev-only dependencies and are intentionally

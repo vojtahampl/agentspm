@@ -7,7 +7,10 @@ agent ids become shadow-agent policy input, not graph nodes (EGRESS-001).
 from __future__ import annotations
 
 from agentspm.graph import CollectorBatch, derive, merge_batch
-from agentspm.graph.derive import SHADOW_AGENTS_META
+from agentspm.graph.derive import (
+    SHADOW_AGENTS_META,
+    UNATTESTED_DECLARATIONS_META,
+)
 from agentspm.graph.store import DERIVE_COLLECTOR
 from agentspm.validate import DocumentValidator
 
@@ -30,17 +33,26 @@ from .conftest import (
 SHADOW = "agentspm:agent:contoso:unregistered-notetaker"
 
 
-def _event(agent, *, time="2026-10-15T17:00:00Z", model=None, enforcement=None):
+def _event(
+    agent,
+    *,
+    time="2026-10-15T17:00:00Z",
+    model=None,
+    enforcement=None,
+    attested=True,
+    decision="allow",
+):
     return {
         "time": time,
         "class_uid": 6003,
         "category_uid": 6,
         "activity_name": "model_invocation",
         "agent_id": agent,
+        "attested": attested,
         "model_id": model,
         "tool_id": None,
         "enforcement_id": enforcement,
-        "decision": "allow",
+        "decision": decision,
     }
 
 
@@ -184,3 +196,55 @@ def test_derive_is_idempotent_and_docs_stay_schema_valid(store):
     for doc in store.list_assets():
         assert validator.validate_asset(doc, collector="derive", raw_ref="t") is not None
     assert validator.dropped_total == 0
+
+
+# -- Z2: attested/decision gating (audit 2026-11-28) --------------------------
+
+
+def test_unattested_declaration_writes_no_provenance(store):
+    """A known agent id declared WITHOUT attestation is a caller claim, not
+    evidence: no last_seen, no uses_model, no routing — only a meta record."""
+    _seed(store)
+    derive(
+        store,
+        [_event(AGENT_A, model=MODEL_M, enforcement=ENFORCEMENT, attested=False)],
+    )
+    doc = store.get_asset(AGENT_A)
+    assert "last_seen" not in doc
+    assert MODEL_M not in (doc.get("edges", {}).get("uses_model") or [])
+    assert store.list_edges(src=AGENT_A, type="uses_model") == []
+    assert "last_seen" not in {p.attr for p in store.provenance_for(AGENT_A)}
+    assert store.get_meta_json(UNATTESTED_DECLARATIONS_META) == [AGENT_A]
+    assert store.get_meta_json(SHADOW_AGENTS_META) == []
+
+
+def test_denied_attested_event_sets_last_seen_but_no_model_or_routing(store):
+    """A DENIED request did not use the model or route anywhere: it proves the
+    agent was active (last_seen) but must not add uses_model / routed_via."""
+    _seed(store)
+    derive(
+        store,
+        [
+            _event(
+                AGENT_A,
+                time="2026-10-15T18:00:00Z",
+                model=MODEL_M,
+                enforcement=ENFORCEMENT,
+                decision="deny",
+            )
+        ],
+    )
+    doc = store.get_asset(AGENT_A)
+    assert doc["last_seen"] == "2026-10-15T18:00:00Z"
+    assert MODEL_M not in (doc.get("edges", {}).get("uses_model") or [])
+    assert "x-derived" not in doc or "routed_via_observed" not in doc["x-derived"]
+
+
+def test_attested_declaration_for_unknown_agent_is_still_shadow(store):
+    """Attestation never conjures an Agent node: an attested id outside the
+    inventory is still shadow input (EGRESS-001), not unattested."""
+    _seed(store)
+    derive(store, [_event(SHADOW, model=MODEL_M, attested=True)])
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+    assert store.get_meta_json(UNATTESTED_DECLARATIONS_META) == []
+    assert store.get_asset(SHADOW) is None

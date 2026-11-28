@@ -6,9 +6,16 @@ gateway events: no clock, no randomness (FR-10).
 
 What it derives:
 
-* ``last_seen`` and ``uses_model`` edges from events,
+* ``last_seen`` and ``uses_model`` edges from events — but ONLY from events
+  the gateway attested (``attested: true``) and only for ``decision="allow"``
+  model invocations. ``agent_id`` alone is a caller-declared header (a claim,
+  not a measurement): deriving attested provenance from it would let anyone
+  with an API key forge another agent's ``last_seen``/``uses_model`` — even
+  with a request the gateway DENIED (audit finding Z2, 2026-11-28). A
+  known-but-unattested declaration is recorded in ``meta`` under
+  ``unattested_declarations`` instead,
 * confirmation of the declared ``routed_via`` against observed routing
-  (events are gateway-attested evidence),
+  (only attested, allowed events count as evidence),
 * **a new Agent node NEVER appears from events** (EGRESS-001): events whose
   ``agent_id`` is not in the inventory are recorded as *shadow agents* in
   ``meta`` — policy input, not graph nodes,
@@ -37,6 +44,7 @@ from agentspm.graph.store import DERIVE_COLLECTOR, EdgeRow, GraphStore, Provenan
 log = structlog.get_logger(__name__)
 
 SHADOW_AGENTS_META = "shadow_agents"
+UNATTESTED_DECLARATIONS_META = "unattested_declarations"
 GRAPH_HASH_META = "graph_hash"
 EVENTS_RAW_REF = "posture/events"
 
@@ -87,6 +95,7 @@ def derive(
 
     # ---- events: shadow agents, last_seen, uses_model, routed_via ------------
     shadow: set[str] = set()
+    unattested: set[str] = set()
     last_seen: dict[str, str] = {}
     observed_models: dict[str, dict[str, str]] = {}
     observed_routing: dict[str, set[str]] = {}
@@ -99,20 +108,41 @@ def derive(
             # EGRESS-001: a new Agent node NEVER appears from events.
             shadow.add(agent_id)
             continue
+        # Z2: `agent_id` is a caller-declared header. Only an event the gateway
+        # attested (registered client x URN pair) is evidence about THIS agent;
+        # otherwise it is an unverified claim and must not write provenance.
+        if event.get("attested") is not True:
+            unattested.add(agent_id)
+            continue
+        # last_seen counts any attested activity; the model/routing edges below
+        # additionally require an allowed decision (a denied request did not
+        # actually use the model or route anywhere).
+        allowed = event.get("decision") == "allow"
         if time > last_seen.get(agent_id, ""):
             last_seen[agent_id] = time
         model_id = event.get("model_id")
-        if isinstance(model_id, str) and kinds.get(model_id) == "Model":
+        if allowed and isinstance(model_id, str) and kinds.get(model_id) == "Model":
             pair_times = observed_models.setdefault(agent_id, {})
             if time > pair_times.get(model_id, ""):
                 pair_times[model_id] = time
         enforcement_id = event.get("enforcement_id")
-        if isinstance(enforcement_id, str) and kinds.get(enforcement_id) == "EnforcementPoint":
+        if (
+            allowed
+            and isinstance(enforcement_id, str)
+            and kinds.get(enforcement_id) == "EnforcementPoint"
+        ):
             observed_routing.setdefault(agent_id, set()).add(enforcement_id)
 
     if shadow:
         log.warning("shadow_agents_observed", count=len(shadow), agent_ids=sorted(shadow))
     store.set_meta_json(SHADOW_AGENTS_META, sorted(shadow))
+    if unattested:
+        log.warning(
+            "unattested_declarations_observed",
+            count=len(unattested),
+            agent_ids=sorted(unattested),
+        )
+    store.set_meta_json(UNATTESTED_DECLARATIONS_META, sorted(unattested))
 
     derived_uses_model: list[tuple[str, str]] = []
     for agent_id in sorted(last_seen):

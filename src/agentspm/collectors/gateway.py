@@ -1,4 +1,4 @@
-"""Gateway posture collector over ``contracts/gateway/v0.1/openapi.yaml``.
+"""Gateway posture collector over ``contracts/gateway/v0.2/openapi.yaml``.
 
 The only counterparty inside this repo is the FastAPI mock
 (:mod:`agentspm.mockgw`) — contract conformance against the mock is NOT proof
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -61,9 +62,22 @@ log = structlog.get_logger(__name__)
 COLLECTOR_NAME = "gateway"
 EPOCH_SINCE = "1970-01-01T00:00:00Z"
 
+#: Hlavicky kontraktu 0.2.0.
+HDR_CHAIN_EPOCH = "X-Posture-Chain-Epoch"
+HDR_EVENTS_TRUNCATED = "X-Posture-Events-Truncated"
+
 STATE_INVENTORY_ETAG = "inventory_etag"
 STATE_EVENTS_SINCE = "events_since"
 STATE_EVENTS_TAIL = "events_tail_hash"
+STATE_CHAIN_EPOCH = "events_chain_epoch"
+
+#: Jedna sekunda prekryvu pri inkrementalnim cteni. Casy udalosti maji
+#: sekundovou granularitu a gateway filtruje strictly-after, takze udalost
+#: zapsana do TEZE sekundy po predchozim cteni by se jinak uz neservirovala
+#: a jeji zmizeni by vypadalo jako odriznuty konec retezce (kontrakt 0.2.0
+#: `since`). Overlap radeji znovu nacte posledni sekundu; duplicity se
+#: zahodi podle record_hash.
+SINCE_OVERLAP_SECONDS = 1
 
 
 @dataclass(frozen=True)
@@ -165,12 +179,15 @@ class GatewayCollector:
             rng=rng,
         )
         self._validator = validator if validator is not None else DocumentValidator()
+        #: Pravda, kdyz feed jede na statickem tokenu misto OIDC. Propise se do
+        #: CollectResult.warnings (ne jen do logu), aby nizsi trida autentizace
+        #: byla videt i v predavanych artefaktech (freshness/report).
+        self._static_token_in_use = False
         if token_provider is not None:
             self._token_provider: Callable[[], str] = token_provider
         elif settings.static_token and not settings.token_url:
             # Vedoma odchylka od kontraktu, viz `GatewaySettings.static_token`.
-            # Hlasi se pri kazdem sberu, aby se ve vystupu poznalo, ze data
-            # neprisla pres attestovanou identitu.
+            self._static_token_in_use = True
             log.warning(
                 "gateway_static_token_in_use",
                 detail=(
@@ -222,41 +239,57 @@ class GatewayCollector:
 
     # -- events -------------------------------------------------------------------
 
+    @dataclass(frozen=True)
+    class _EventFetch:
+        events: tuple[Mapping[str, Any], ...] = ()
+        new_tail: str | None = None
+        new_since: str | None = None
+        warning: str | None = None
+        epoch: str | None = None
+        truncated: bool = False
+
     def _fetch_events(
         self,
         headers: Mapping[str, str],
         since: str,
         stored_tail: str | None,
-    ) -> tuple[tuple[Mapping[str, Any], ...], str | None, str | None, str | None]:
-        """Returns ``(events, new_tail, new_since, warning)``.
+        seen_hashes: frozenset[str],
+    ) -> GatewayCollector._EventFetch:
+        """Fetch one events batch and verify its hash chain.
 
         A batch that violates the hash-chain contract (null/missing hash,
         broken link, non-recomputing hash, tail truncation) is REJECTED as a
         whole: no event is ingested and the stored chain position does not
-        advance (the warning records why).
+        advance (the warning records why). Events whose ``record_hash`` is in
+        ``seen_hashes`` (the one-second ``since`` overlap replays them) are
+        dropped AFTER chain verification, so dedup never weakens the check.
         """
         response = self._http.get(
             "/posture/events", headers=headers, params={"since": since}
         )
+        epoch = response.headers.get(HDR_CHAIN_EPOCH)
+        truncated = response.headers.get(HDR_EVENTS_TRUNCATED) == "true"
         if response.status_code != 200:
-            return (), None, None, (
-                f"/posture/events returned {response.status_code}; batch skipped"
+            return self._EventFetch(
+                warning=f"/posture/events returned {response.status_code}; batch skipped",
+                epoch=epoch,
+                truncated=truncated,
             )
         try:
             events = parse_event_lines(response.text.splitlines())
         except (EventChainError, ValueError) as exc:
             warning = f"event stream unparseable, batch rejected: {exc}"
             log.warning("gateway_events_rejected", reason=warning)
-            return (), None, None, warning
+            return self._EventFetch(warning=warning, epoch=epoch, truncated=truncated)
         if not events:
-            return (), None, None, None
+            return self._EventFetch(epoch=epoch, truncated=truncated)
         if stored_tail and detect_tail_truncation(events, stored_tail):
             warning = (
                 "tail truncation detected: the last accepted record hash vanished "
                 "from the stream; batch rejected"
             )
             log.warning("gateway_events_rejected", reason=warning)
-            return (), None, None, warning
+            return self._EventFetch(warning=warning, epoch=epoch, truncated=truncated)
         first_prev = events[0].get("prev_hash")
         expected_prev: str | None = None
         if stored_tail and first_prev == stored_tail:
@@ -268,9 +301,20 @@ class GatewayCollector:
         except EventChainError as exc:
             warning = f"event chain verification failed, batch rejected: {exc}"
             log.warning("gateway_events_rejected", reason=warning)
-            return (), None, None, warning
+            return self._EventFetch(warning=warning, epoch=epoch, truncated=truncated)
         new_since = max(str(event.get("time", "")) for event in events) or None
-        return tuple(events), tail, new_since, None
+        # Dedup AZ po overeni retezce: overlap znovu precte posledni sekundu,
+        # ale hashe uz zname vracime jen jednou (kontrakt 0.2.0 `since`).
+        fresh = tuple(
+            e for e in events if str(e.get("record_hash")) not in seen_hashes
+        )
+        return self._EventFetch(
+            events=fresh,
+            new_tail=tail,
+            new_since=new_since,
+            epoch=epoch,
+            truncated=truncated,
+        )
 
     # -- collect ------------------------------------------------------------------
 
@@ -296,21 +340,63 @@ class GatewayCollector:
                 collector=self.name, complete=False, reason=reason, state=previous
             )
 
-        events, new_tail, new_since, event_warning = self._fetch_events(
-            headers,
-            str(previous.get(STATE_EVENTS_SINCE) or EPOCH_SINCE),
-            previous.get(STATE_EVENTS_TAIL),
-        )
-        if event_warning:
-            warnings.append(event_warning)
+        if self._static_token_in_use:
+            warnings.append(
+                "posture feed read with a static token, not OIDC client "
+                "credentials — lower authentication class (deliberate deviation)"
+            )
+
+        stored_since = str(previous.get(STATE_EVENTS_SINCE) or EPOCH_SINCE)
+        stored_tail = previous.get(STATE_EVENTS_TAIL)
+        stored_epoch = previous.get(STATE_CHAIN_EPOCH)
+        since = _with_overlap(stored_since)
+        seen = frozenset({str(stored_tail)}) if stored_tail else frozenset()
+
+        fetch = self._fetch_events(headers, since, stored_tail, seen)
+
+        # Chain epoch (kontrakt 0.2.0): zmena = gateway legitimne prestavela
+        # retezec (retence, nova verze projekce, nebo cerstva/obnovena
+        # instance DB). VSECHNY ulozene hashe jsou pak neplatne; re-ankorujeme
+        # od genesis misto toho, abychom davku navzdy odmitali jako manipulaci.
+        # Ulozeny stav BEZ epochy (stav z doby pred 0.2.0) proti gateway, ktera
+        # uz epochu hlasi, nelze overit — bezpecne je take re-ankorovat (jen
+        # tehdy, kdyz vubec mame ulozenou pozici retezce, kterou lze zneplatnit).
+        if (
+            stored_tail
+            and fetch.epoch is not None
+            and fetch.epoch != stored_epoch
+        ):
+            log.warning(
+                "gateway_chain_epoch_changed",
+                stored=stored_epoch,
+                current=fetch.epoch,
+            )
+            warnings.append(
+                f"posture chain epoch changed ({stored_epoch} -> {fetch.epoch}): "
+                "the gateway rebuilt the event chain (retention purge or "
+                "projection change); re-anchored from genesis"
+            )
+            stored_tail = None
+            fetch = self._fetch_events(headers, EPOCH_SINCE, None, frozenset())
+
+        if fetch.truncated:
+            warnings.append(
+                "posture event feed is truncated: the gateway could not emit its "
+                "complete history within its window; newer events are missing"
+            )
+        if fetch.warning:
+            warnings.append(fetch.warning)
+        events = fetch.events
 
         new_state: dict[str, Any] = dict(previous)
         if new_etag:
             new_state[STATE_INVENTORY_ETAG] = new_etag
-        if new_tail:
-            new_state[STATE_EVENTS_TAIL] = new_tail
-        if new_since:
-            new_state[STATE_EVENTS_SINCE] = new_since
+        if fetch.new_tail:
+            new_state[STATE_EVENTS_TAIL] = fetch.new_tail
+        if fetch.new_since:
+            new_state[STATE_EVENTS_SINCE] = fetch.new_since
+        if fetch.epoch is not None:
+            new_state[STATE_CHAIN_EPOCH] = fetch.epoch
 
         if items is None:  # 304 — previous snapshot is current; skip the merge
             log.info("gateway_inventory_unchanged", etag=new_etag)
@@ -345,6 +431,22 @@ class GatewayCollector:
             dropped=self._validator.dropped_by_collector.get(self.name, 0),
             warnings=tuple(warnings) + dedupe_warnings,
         )
+
+
+def _with_overlap(since: str) -> str:
+    """Posune ``since`` o jednu sekundu zpet (viz ``SINCE_OVERLAP_SECONDS``).
+
+    Nerozparsovatelny vstup se vraci beze zmeny — radeji bez overlapu nez
+    s vymyslenym casem.
+    """
+    try:
+        instant = datetime.strptime(since, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=UTC
+        )
+    except (TypeError, ValueError):
+        return since
+    shifted = instant - timedelta(seconds=SINCE_OVERLAP_SECONDS)
+    return shifted.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @register_collector(COLLECTOR_NAME)

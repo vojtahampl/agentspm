@@ -70,8 +70,11 @@ contract, not a dependency.
   coverage cannot show that gap. An **experimental** `entra-agent-id`
   discovery collector exists (ADR-0006): it enumerates Entra Agent ID
   objects as *discovered* nodes, but it is **unverified against a live
-  tenant** until the SPIKE-0001 checklist passes, no control scores its
-  output yet, and it structurally cannot see agents created before the
+  tenant** until the SPIKE-0001 checklist passes; discovered nodes enter
+  policy evaluation like any other asset and can surface as `unknown`
+  findings, but no control derives a pass or fail from a discovered node
+  alone (dedicated discovered-node controls are deferred to v0.2,
+  ADR-0006 §6), and it structurally cannot see agents created before the
   Agent ID model. A second **experimental** `power-platform` collector
   (ADR-0007) enumerates Copilot Studio agents per Dataverse environment —
   the purpose-built Power Platform inventory API is documented as
@@ -204,7 +207,7 @@ deployment, not of a fresh clone. To scan your own tenant instead of the mock, f
   `capabilities.json` without network builtins.
 - `src/agentspm/` — collectors, validator, graph store/merge/derive,
   evaluate, reporter (+ redaction), CLI.
-- `contracts/gateway/v0.1/` — the gateway posture-read OpenAPI contract
+- `contracts/gateway/v0.2/` — the gateway posture-read OpenAPI contract
   (owned here, vendored by consumers with a sha256 pin).
 - `deploy/` — example config + Kubernetes CronJob reference;
   `Containerfile` — UBI9-minimal image; `scripts/build_release.sh` — wheel +

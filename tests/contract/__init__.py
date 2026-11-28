@@ -1,1 +1,1 @@
-"""Contract tests: the FastAPI mock against contracts/gateway/v0.1/openapi.yaml."""
+"""Contract tests: the FastAPI mock against contracts/gateway/v0.2/openapi.yaml."""

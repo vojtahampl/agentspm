@@ -32,10 +32,17 @@ manifest).
 | Data | Source | Why it is needed |
 |------|--------|------------------|
 | Owner UPN + object id (work identifiers) | Entra ID collector (owner expansion of app registrations / service principals) | INV-001: a production agent must have a named, accountable owner |
-| Committer/author identity of agent manifests | gitrepo collector (declared metadata) | provenance of declared configuration |
+| Manifest paths and declared manifest content (identifiers only as declared in the manifest itself) | gitrepo collector (tree + raw-content reads — no commit or author metadata) | provenance of declared configuration |
 | Pseudonymous identity ids in gateway events | gateway collector (chain-verified events) | linking observed runtime activity to inventoried identities |
 | Credential **metadata** (type, key id, validity window — never values) | Entra ID collector | ID-004 rotation check |
 | Pseudonymous creator reference (`systemuser` GUID, never a name — formatted-value annotations are not requested) | power-platform collector (experimental discovery, ADR-0007) | attribution of a discovered, undeclared agent to an accountable person once SPIKE-0002 D-1 decides the resolution cost |
+
+The gitrepo collector reads only the Git hosts' tree and raw-content APIs —
+manifest paths and the manifests' declared content. It collects **no
+committer or author identity**: commit metadata is never requested. The
+redaction layer's handling of committer/author keys (`committer-…` aliases,
+`src/agentspm/report/redact.py`) is defense-in-depth for future sources,
+not a data category collected today.
 
 No special categories (art. 9) are collected by the tool itself. The
 `classification: special` label on data assets is a human-declared tag about
@@ -110,9 +117,10 @@ below) is a condition of every live run.
   owner expansion ever became unavailable under the minimal scope, the
   collector reports owner data as `unknown` rather than widening scope.
 - **Pseudonymization in every redacted export.** The redacted profile is the
-  only default; UPNs and committer identities leave the evidence store only
-  as deterministic aliases (`user-…`, `committer-…`). See
-  `src/agentspm/report/redact.py`.
+  only default; UPNs leave the evidence store only as deterministic aliases
+  (`user-…`). The redaction layer also carries `committer-…` aliases as
+  defense-in-depth for future sources, though no current collector emits
+  committer identity. See `src/agentspm/report/redact.py`.
 - **No identifiers in logs.** A structlog processor strips e-mail-shaped and
   secret-shaped values from log output (INV-03).
 
@@ -167,8 +175,8 @@ Copy into the organization's processing register and adapt:
 | Controller | *your organization / operator* |
 | Purpose | Security posture management of the organization's own AI-agent estate (network and information security) |
 | Legal basis | Art. 6(1)(f) — legitimate interest per recital 49 (LIA on file, dated) |
-| Categories of data subjects | Tenant members and guests who own agent-related app registrations; committers of agent manifests |
-| Categories of personal data | Work identifiers: UPN, directory object id, committer name/e-mail (as present in repository metadata); pseudonymous identity references in runtime events |
+| Categories of data subjects | Tenant members and guests who own agent-related app registrations |
+| Categories of personal data | Work identifiers: UPN, directory object id; pseudonymous identity references in runtime events. (The gitrepo collector reads manifest paths and content only — no commit/author metadata — so no committer identity is processed.) |
 | Recipients | None outside the organization. Internally: security team (evidence store); pseudonymized reports to Git/ticketing/SIEM channels the organization operates |
 | Transfers to third countries | None by the tool itself; report channels follow the organization's existing arrangements |
 | Retention | Raw tier: *90 days (default)*; redacted tier: *configured value*; both printed in report headers |

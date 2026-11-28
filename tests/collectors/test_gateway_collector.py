@@ -19,6 +19,7 @@ from structlog.testing import capture_logs
 from agentspm.collectors.base import CollectorConfigError, HttpSettings
 from agentspm.collectors.gateway import (
     EPOCH_SINCE,
+    STATE_CHAIN_EPOCH,
     STATE_EVENTS_SINCE,
     STATE_EVENTS_TAIL,
     STATE_INVENTORY_ETAG,
@@ -36,6 +37,8 @@ from .conftest import RecordingTransport
 
 BASE_URL = "https://gateway.example.com"
 FIXED_IAT = 1_760_000_000
+#: Synthetic static bearer used only to prove the downgrade is announced.
+STATIC_TOKEN_FIXTURE = "example-not-a-secret"
 
 
 class MockGatewayTransport(httpx.BaseTransport):
@@ -186,9 +189,15 @@ def test_tail_truncation_is_detected_against_last_accepted_hash(
         keyset,
         settings=MockGatewaySettings(base_iat=FIXED_IAT, tamper_mode="truncated_tail"),
     )
-    # Re-fetch the full stream while holding the previously accepted tail.
+    # Re-fetch the full stream while holding the previously accepted tail AND
+    # the same chain epoch — same epoch + vanished tail is the tamper signal
+    # (a changed epoch would instead mean a legitimate rebuild → re-anchor).
     result = truncated.collect(
-        {STATE_EVENTS_SINCE: EPOCH_SINCE, STATE_EVENTS_TAIL: tail}
+        {
+            STATE_EVENTS_SINCE: EPOCH_SINCE,
+            STATE_EVENTS_TAIL: tail,
+            STATE_CHAIN_EPOCH: "2.0",
+        }
     )
     assert result.events == ()
     assert any("truncation" in warning for warning in result.warnings)
@@ -266,12 +275,12 @@ def test_static_token_from_env_is_used_and_announced() -> None:
     with capture_logs() as logs:
         settings = GatewaySettings.from_config(
             {"base_url": BASE_URL, "token_env": "GW_STATIC"},
-            {"GW_STATIC": "static-bearer-value"},
+            {"GW_STATIC": "example-not-a-secret"},
         )
         collector = GatewayCollector(settings, http_settings=HttpSettings())
 
-    assert settings.static_token == "static-bearer-value"
-    assert collector._token_provider() == "static-bearer-value"
+    assert settings.static_token == "example-not-a-secret"
+    assert collector._token_provider() == STATIC_TOKEN_FIXTURE
     assert any(entry["event"] == "gateway_static_token_in_use" for entry in logs)
 
 
@@ -285,12 +294,12 @@ def test_oidc_wins_over_static_token() -> None:
             "client_id": "cid",
         },
         {
-            "GW_STATIC": "static-bearer-value",
+            "GW_STATIC": "example-not-a-secret",
             "AGENTSPM_GATEWAY_CLIENT_SECRET": "secret-value",
         },
     )
     collector = GatewayCollector(settings, http_settings=HttpSettings())
-    assert settings.static_token == "static-bearer-value"
+    assert settings.static_token == "example-not-a-secret"
     assert isinstance(collector._token_provider, ClientCredentialsTokenProvider)
 
 
@@ -300,3 +309,127 @@ def test_no_auth_configuration_fails_closed() -> None:
     assert settings.static_token is None
     with pytest.raises(CollectorConfigError):
         GatewayCollector(settings, http_settings=HttpSettings())
+
+
+# -- contract 0.2.0 / audit 2026-11-28: epoch, overlap, truncation, auth class --
+
+
+def test_chain_epoch_is_persisted_in_state(keyset: MockKeySet) -> None:
+    collector, _ = _collector(
+        keyset,
+        settings=MockGatewaySettings(base_iat=FIXED_IAT, chain_epoch="2.7"),
+    )
+    result = collector.collect(None)
+    assert result.state is not None
+    assert result.state[STATE_CHAIN_EPOCH] == "2.7"
+
+
+def test_chain_epoch_change_re_anchors_without_tamper_alarm(
+    keyset: MockKeySet,
+) -> None:
+    """A changed epoch means a legitimate rebuild (retention purge): the
+    collector MUST re-anchor from genesis, not reject the batch as tampering
+    (audit finding Z1/N2)."""
+    first_gw, _ = _collector(
+        keyset, settings=MockGatewaySettings(base_iat=FIXED_IAT, chain_epoch="2.0")
+    )
+    first = first_gw.collect(None)
+    assert first.state is not None
+    assert first.state[STATE_CHAIN_EPOCH] == "2.0"
+
+    # Same events, but the gateway rebuilt the chain -> new epoch. The stored
+    # tail no longer appears in the (re-hashed) stream; without the epoch this
+    # would be read as tail truncation and rejected forever.
+    rebuilt_gw, _ = _collector(
+        keyset, settings=MockGatewaySettings(base_iat=FIXED_IAT, chain_epoch="3.0")
+    )
+    result = rebuilt_gw.collect(dict(first.state))
+    assert result.events  # re-anchored and ingested, not rejected
+    assert any("epoch changed" in w for w in result.warnings)
+    assert not any("truncation" in w for w in result.warnings)
+    assert result.state is not None
+    assert result.state[STATE_CHAIN_EPOCH] == "3.0"
+
+
+def test_same_second_event_survives_the_since_overlap(keyset: MockKeySet) -> None:
+    """An event written in the same second as the last read must not vanish:
+    the one-second overlap re-reads it; the stored tail is deduped out so the
+    chain check still passes (audit finding N1)."""
+    collector, _ = _collector(keyset)
+    first = collector.collect(None)
+    assert first.state is not None
+    # Re-collecting with the stored state must not raise a false truncation and
+    # must not re-emit the already-accepted tail (deduped by record_hash).
+    second = collector.collect(dict(first.state))
+    assert not any("truncation" in w for w in second.warnings)
+    assert second.events == ()  # overlap replay fully deduped
+
+
+def test_truncated_feed_header_becomes_a_warning(keyset: MockKeySet) -> None:
+    collector, _ = _collector(
+        keyset,
+        settings=MockGatewaySettings(base_iat=FIXED_IAT, events_truncated=True),
+    )
+    result = collector.collect(None)
+    assert any("truncated" in w for w in result.warnings)
+
+
+def test_static_token_downgrade_is_reported_in_warnings() -> None:
+    """The lower auth class must reach the artifacts, not just the logs
+    (audit finding N8)."""
+    settings = GatewaySettings(
+        base_url=BASE_URL, page_limit=3, static_token=STATIC_TOKEN_FIXTURE
+    )
+    keyset = MockKeySet.generate()
+    app = create_app(keyset, MockGatewaySettings(base_iat=FIXED_IAT))
+
+    class _Bridge(httpx.BaseTransport):
+        def __init__(self, app: Any) -> None:
+            self._client = TestClient(app)
+
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            # Static token is accepted by the mock only if it matches; here we
+            # only assert the collector ANNOUNCES the downgrade, so route the
+            # request and let auth pass via the mock's reader token path.
+            resp = self._client.request(
+                request.method,
+                str(request.url),
+                headers={"Authorization": f"Bearer {keyset.issue_auth_token()}"},
+                content=request.content,
+            )
+            return httpx.Response(resp.status_code, headers=resp.headers, content=resp.content)
+
+    collector = GatewayCollector(
+        settings,
+        http_settings=HttpSettings(timeout_seconds=5.0, max_attempts=2),
+        transport=_Bridge(app),
+        validator=DocumentValidator(),
+        sleep=lambda seconds: None,
+    )
+    assert collector._static_token_in_use is True
+    result = collector.collect(None)
+    assert any("static token" in w for w in result.warnings)
+
+
+def test_pre_0_2_0_state_without_epoch_re_anchors_against_epoched_gateway(
+    keyset: MockKeySet,
+) -> None:
+    """Stored state from before contract 0.2.0 (no epoch) pointed at a gateway
+    that now reports an epoch (e.g. a rebuilt instance) must re-anchor, not
+    reject forever as truncation — the exact demo-rebuild scenario."""
+    healthy, _ = _collector(keyset)
+    first = healthy.collect(None)
+    assert first.state is not None
+    tail = first.state[STATE_EVENTS_TAIL]
+
+    # Fresh gateway instance (different chain), consumer holds a pre-0.2.0 tail
+    # with NO stored epoch. The tail cannot appear in the new chain.
+    rebuilt, _ = _collector(
+        keyset, settings=MockGatewaySettings(base_iat=FIXED_IAT, chain_epoch="newinst.2.0")
+    )
+    result = rebuilt.collect({STATE_EVENTS_SINCE: EPOCH_SINCE, STATE_EVENTS_TAIL: tail})
+    assert result.events  # re-anchored from genesis, not rejected
+    assert not any("truncation" in w for w in result.warnings)
+    assert any("epoch changed" in w for w in result.warnings)
+    assert result.state is not None
+    assert result.state[STATE_CHAIN_EPOCH] == "newinst.2.0"

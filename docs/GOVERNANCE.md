@@ -28,7 +28,7 @@ Versioning rules:
 
 ## Gateway contract
 
-`contracts/gateway/v0.1/openapi.yaml` is owned by this repository and follows
+`contracts/gateway/v0.2/openapi.yaml` is owned by this repository and follows
 semver with `contracts/CHANGELOG.md` (ADR-0002). Consumers vendor it with a
 sha256 pin; pin updates on the consumer side go through reviewed PRs.
 

@@ -9,7 +9,7 @@ schemathesis, deliberately:
 * a far smaller dependency tree for a security-reviewed repo.
 
 Every exchanged request/response is still validated against
-``contracts/gateway/v0.1/openapi.yaml`` (see ``openapi_adapter``), which is
+``contracts/gateway/v0.2/openapi.yaml`` (see ``openapi_adapter``), which is
 the substance of TC-29.
 
 All key material is generated in memory per test session (TEST ONLY,
@@ -31,7 +31,7 @@ from agentspm.mockgw import MockGatewaySettings, MockKeySet, create_app
 from ..conftest import REPO_ROOT
 
 BASE_URL = "https://gateway.example.com"
-CONTRACT_PATH = REPO_ROOT / "contracts" / "gateway" / "v0.1" / "openapi.yaml"
+CONTRACT_PATH = REPO_ROOT / "contracts" / "gateway" / "v0.2" / "openapi.yaml"
 #: Fixed, synthetic issue instant (deterministic approved-list iat).
 FIXED_IAT = 1_760_000_000
 SINCE_ALL = "2026-10-15T00:00:00Z"

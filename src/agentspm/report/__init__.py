@@ -26,7 +26,11 @@ from typing import Any
 
 import yaml
 
-from agentspm.graph.derive import GRAPH_HASH_META, SHADOW_AGENTS_META
+from agentspm.graph.derive import (
+    GRAPH_HASH_META,
+    SHADOW_AGENTS_META,
+    UNATTESTED_DECLARATIONS_META,
+)
 from agentspm.graph.merge import PARTIAL_SCAN_META, SUSPECTED_DUPLICATES_META
 from agentspm.graph.store import GraphStore
 
@@ -138,6 +142,9 @@ def _coverage(
         "collectors": store.get_meta_json(META_SCAN_COLLECTORS) or {},
         "partial_scan": store.get_meta_json(PARTIAL_SCAN_META) or {},
         "shadow_agents": store.get_meta_json(SHADOW_AGENTS_META) or [],
+        "unattested_declarations": store.get_meta_json(
+            UNATTESTED_DECLARATIONS_META
+        ) or [],
     }
 
 

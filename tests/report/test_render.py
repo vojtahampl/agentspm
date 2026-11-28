@@ -84,7 +84,17 @@ def _report_model(findings: list[dict[str, Any]], **header_overrides: Any) -> di
             "findings_dropped": 0,
             "assets_total": 2,
             "assets_by_kind": {"Agent": 2},
-            "collectors": {"gateway": {"status": "merged", "documents": 2, "dropped": 1}},
+            "collectors": {
+                "gateway": {
+                    "status": "merged",
+                    "documents": 2,
+                    "dropped": 1,
+                    "warnings": [
+                        "posture chain epoch changed (2.0 -> 3.0): re-anchored "
+                        "from genesis"
+                    ],
+                }
+            },
             "partial_scan": {
                 "gitrepo": {
                     "reason": "HTTP 500 mid-collect",
@@ -93,6 +103,7 @@ def _report_model(findings: list[dict[str, Any]], **header_overrides: Any) -> di
                 }
             },
             "shadow_agents": ["agentspm:agent:contoso:shadow-notetaker"],
+            "unattested_declarations": ["agentspm:agent:contoso:claims-triage"],
         },
         "findings": findings,
         "suspected_duplicates": [
@@ -220,3 +231,14 @@ def test_sarif_render_is_deterministic() -> None:
     controls = load_controls(POLICIES_DIR)
     model = _report_model([_finding()])
     assert render_sarif(model, controls) == render_sarif(model, controls)
+
+
+def test_md_renders_unattested_and_collector_warning_sections() -> None:
+    """Audit findings Z2/S7: unattested declarations and collector warnings
+    (incl. tamper/degradation) must appear in the human-read MD report."""
+    model = _report_model([_finding(control_id="INV-001", result="pass")])
+    md = render_md(model)
+    assert "### Unattested agent declarations" in md
+    assert "agentspm:agent:contoso:claims-triage" in md
+    assert "### Collector warnings" in md
+    assert "chain epoch changed" in md
