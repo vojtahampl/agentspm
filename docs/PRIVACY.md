@@ -24,8 +24,9 @@ inventorying AI agents, their identities, credentials, data access and
 enforcement-point routing; evaluating that inventory against a documented
 policy pack; and keeping evidence of the result. The tool monitors **agents
 and applications, not the behavior of people**. Human identifiers appear only
-where accountability requires them (who owns an agent, who committed a
-manifest).
+where accountability requires them (who owns an agent). The gitrepo
+collector reads manifest paths and content only — it never requests commit
+or author metadata, so it does not record who committed a manifest.
 
 ## 3. Categories of data
 
