@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: release # branch-restricted; keeps the manual gate (T-15)
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: refuse to release from a non-default branch
         run: |
@@ -87,7 +87,7 @@ jobs:
           fi
           echo "CHANGELOG entry for ${base}: OK"
 
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --locked
 
       - name: build wheel + sdist + SBOM + checksums
@@ -105,7 +105,7 @@ jobs:
           /tmp/venv-release/bin/agentspm --help
 
       - name: install cosign
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: sign artifacts (keyless, Sigstore bundle per artifact)
         run: |
