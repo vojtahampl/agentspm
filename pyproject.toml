@@ -3,7 +3,7 @@
 
 [project]
 name = "agentspm"
-version = "0.1.5"
+version = "0.1.6"
 description = "Agent Security Posture Management blueprint: vendor-neutral asset schema, OPA policy pack, read-only collectors, evidence-grade reporting. Posture, not enforcement."
 readme = "README.md"
 requires-python = ">=3.12"

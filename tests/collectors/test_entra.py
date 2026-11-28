@@ -421,3 +421,70 @@ def test_mid_collect_failure_degrades_to_partial_and_keeps_snapshot(
     )
     assert merge.partial and not merge.replaced
     assert {row.id for row in store.list_asset_rows()} == before  # snapshot kept
+
+
+# -- audit A9: insecure transport warning -------------------------------------
+
+
+def test_insecure_graph_base_url_warns_at_construction(fake_graph: FakeGraph) -> None:
+    # The warning must fire in __init__, so build the collector inside capture.
+    with capture_logs() as logs:
+        EntraCollector(
+            _settings(graph_base_url="http://graph.insecure.example.com"),
+            http_settings=HttpSettings(timeout_seconds=5.0, max_attempts=3),
+            transport=RecordingTransport(fake_graph.handler),
+            now=fixed_now,
+        )
+    insecure = [e for e in logs if e["event"] == "collector_insecure_transport"]
+    assert insecure, "http:// graph_base_url must warn"
+    assert insecure[0]["setting"] == "graph_base_url"
+    assert insecure[0]["collector"] == "entra"
+
+
+def test_https_base_urls_do_not_warn(fake_graph: FakeGraph) -> None:
+    with capture_logs() as logs:
+        _collector(fake_graph)  # default settings are https for both URLs
+    assert not any(e["event"] == "collector_insecure_transport" for e in logs)
+
+
+def test_loopback_http_base_url_does_not_warn(fake_graph: FakeGraph) -> None:
+    with capture_logs() as logs:
+        EntraCollector(
+            _settings(authority="http://127.0.0.1:8443"),
+            http_settings=HttpSettings(timeout_seconds=5.0, max_attempts=3),
+            transport=RecordingTransport(fake_graph.handler),
+            now=fixed_now,
+        )
+    assert not any(e["event"] == "collector_insecure_transport" for e in logs)
+
+
+# -- audit A12: opt-in server-side tag filter (data minimization) -------------
+
+
+def test_agent_tag_only_filters_applications_and_sps_server_side(
+    fake_graph: FakeGraph,
+) -> None:
+    collector, transport = _collector(fake_graph, _settings(agent_tag_only=True))
+    collector.collect()
+    apps = [r for r in transport.requests if r.url.path == "/v1.0/applications"]
+    sps = [r for r in transport.requests if r.url.path == "/v1.0/servicePrincipals"]
+    assert apps and sps
+    for first in (apps[0], sps[0]):
+        assert first.url.params.get("$filter") == "tags/any(a:a eq 'agentspm:agent')"
+        assert first.url.params.get("$count") == "true"
+        # Advanced query ⇒ ConsistencyLevel: eventual required on the request.
+        assert first.headers.get("ConsistencyLevel") == "eventual"
+
+
+def test_default_collection_sends_no_filter_or_consistency_header(
+    fake_graph: FakeGraph,
+) -> None:
+    collector, transport = _collector(fake_graph)  # agent_tag_only defaults False
+    collector.collect()
+    graph_requests = [
+        r for r in transport.requests if r.url.host == "graph.example.com"
+    ]
+    assert graph_requests
+    for request in graph_requests:
+        assert "$filter" not in request.url.params
+        assert "ConsistencyLevel" not in request.headers

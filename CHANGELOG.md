@@ -9,6 +9,40 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-28
+
+Follow-up hardening and publishability pass from the same independent audit. No
+API or schema change; gateway contract stays 0.2.0. New config is opt-in and
+defaults preserve 0.1.5 behavior.
+
+### Added
+- **Opt-in server-side agent-tag filter for the Entra collector (audit A12).**
+  `collectors.entra.agent_tag_only: true` scopes the application and
+  service-principal queries to objects carrying the `agentspm:agent` tag with a
+  Graph `$filter=tags/any(...)` (an advanced query, so the collector sends
+  `$count=true` and `ConsistencyLevel: eventual`) instead of pulling the whole
+  directory — data minimization for deployments that only care about agents.
+  Default stays `false` (full inventory). The request shape is covered by tests;
+  live Graph acceptance follows Microsoft's advanced-query documentation.
+- **`doctor` now reports the policy pack hash (audit A3).** The content hash the
+  report header already carries is surfaced as a preflight check, so an operator
+  confirms the deployed pack before a scan the same way the OPA sha256 pin is
+  confirmed.
+- **Dependabot** config for the `uv` and `github-actions` ecosystems (weekly,
+  grouped) — dependency and pinned-action updates now arrive as reviewable PRs.
+
+### Changed
+- **Insecure-transport warning extended to every credential-bearing collector
+  (audit A9).** The `http://`-on-a-non-loopback-host check that the gateway
+  collector already made is now shared (`is_insecure_base_url`) and applied by
+  the Entra, Entra Agent ID and Power Platform collectors to their configured
+  `graph_base_url` / `authority` / `api_base_url`, so a cleartext credential
+  endpoint warns at construction regardless of which collector is misconfigured.
+- **Source comments and CI rationale translated to English (audit AD2)** and a
+  maintainer first name removed from `docs/RELEASE-GATE.md` (audit AD1), for a
+  consistently English, identity-clean public tree. Czech legal citations (ZoKB)
+  and the Czech-overclaim detection patterns are domain content and stay.
+
 ## [0.1.5] - 2026-11-28
 
 Pre-promotion hardening from an independent audit. No API or schema change;
@@ -263,7 +297,8 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/vojtahampl/agentspm/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4
 [0.1.3]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4

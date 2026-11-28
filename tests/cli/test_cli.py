@@ -417,6 +417,7 @@ def test_doctor_passes_on_a_healthy_configuration(tmp_path: Path) -> None:
     assert not any(result.status == "fail" for result in results), results
     assert _status(results, "opa sha256 pin") == "ok"
     assert _status(results, "age recipients") == "ok"
+    assert _status(results, "policy pack hash") == "ok"  # audit A3
 
 
 def _permission_results(tmp_path: Path, *, is_example: bool) -> list[CheckResult]:
@@ -429,7 +430,7 @@ def _permission_results(tmp_path: Path, *, is_example: bool) -> list[CheckResult
 
 
 def test_doctor_warns_on_loose_permissions_of_an_operator_config(tmp_path: Path) -> None:
-    """0600 plati na provozni konfiguraci — tahle kontrola nesmi zmizet."""
+    """0600 applies to a production config — this check must not disappear."""
     results = _permission_results(tmp_path, is_example=False)
     perms = [r for r in results if r.name == "config permissions"]
     assert perms and perms[0].status == "warn"
@@ -437,11 +438,11 @@ def test_doctor_warns_on_loose_permissions_of_an_operator_config(tmp_path: Path)
 
 
 def test_doctor_does_not_warn_on_the_shipped_example_config(tmp_path: Path) -> None:
-    """Prikladova konfigurace v repu 0600 nikdy mit nebude a nenese tajemstvi.
+    """The shipped example config will never be 0600 and carries no secret.
 
-    Varovat na ni znamena ucit uzivatele, ze `doctor` ma sum — a kontrola, kterou
-    lidi ignoruji, nehlida nic. Ocekavani se proto vysloveně presune na vlastni
-    konfiguraci, misto aby se tise vypnulo.
+    Warning on it would teach the user that `doctor` is noisy — and a check
+    people ignore guards nothing. The expectation is therefore moved explicitly
+    onto their own config instead of being silently switched off.
     """
     results = _permission_results(tmp_path, is_example=True)
     perms = [r for r in results if r.name == "config permissions"]

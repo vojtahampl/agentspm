@@ -26,7 +26,7 @@ verify-blob --bundle` returned `Verified OK` for the v0.1.0 wheel on the
 maintainer's laptop (macOS, cosign 3.1.4) — a machine that is not the build
 machine, after an independent `sha256sum -c` pass.
 
-Owner legend: *maintainer* = Vojta (project owner), *CI* = enforced by an
+Owner legend: *maintainer* = the project owner, *CI* = enforced by an
 automated job in `.github/workflows/ci.yml`, *compliance reviewer* = a human
 with a legal/compliance role (maps_to confirmations).
 

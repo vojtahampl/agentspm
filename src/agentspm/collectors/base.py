@@ -370,6 +370,41 @@ def urn_name_segment(raw: str) -> str:
     return cleaned
 
 
+def is_insecure_base_url(base_url: str) -> bool:
+    """True for ``http://`` on a non-loopback host (credentials cross the wire).
+
+    Loopback (127.0.0.0/8, ::1, localhost) is fine — local demos and
+    SSH-tunnelled endpoints ride plaintext without touching the network
+    (audit 0.1.5)."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(base_url)
+    if parsed.scheme != "http":
+        return False
+    host = (parsed.hostname or "").lower()
+    return host not in {"localhost", "::1"} and not host.startswith("127.")
+
+
+def warn_insecure_base_urls(
+    logger: Any, collector: str, urls: Mapping[str, str]
+) -> None:
+    """Log one WARN per configured ``http://`` non-loopback endpoint (audit A9).
+
+    A bearer token or client assertion sent to such a URL crosses the network
+    in cleartext. Collectors call this from ``__init__`` so a misconfigured
+    endpoint surfaces at construction, not mid-collect. ``urls`` maps the
+    setting name (e.g. ``"authority"``) to its configured value."""
+    for setting, url in urls.items():
+        if url and is_insecure_base_url(url):
+            logger.warning(
+                "collector_insecure_transport",
+                collector=collector,
+                setting=setting,
+                detail="http:// on a non-loopback host — the bearer token / "
+                "client credential crosses the network in cleartext; use https://",
+            )
+
+
 @dataclass
 class CollectorStats:
     """Small mutable accumulator for warnings during one collect."""
@@ -395,8 +430,10 @@ __all__ = [
     "collector_registry",
     "dedupe_documents",
     "expand_env",
+    "is_insecure_base_url",
     "load_config",
     "register_collector",
     "require_str",
     "urn_name_segment",
+    "warn_insecure_base_urls",
 ]
