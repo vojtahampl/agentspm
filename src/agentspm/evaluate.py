@@ -100,9 +100,12 @@ def verify_opa_binary(
 ) -> str:
     """ALWAYS verify the binary sha256 against the deployment pin."""
     environment = env if env is not None else os.environ
-    pin = _opa_config(config).get("sha256")
+    # Env pin wins over a config pin (audit 2A1): a config — especially one an
+    # attacker could plant in a scanned checkout — must not be able to "pin" a
+    # binary the operator's environment did not sanction.
+    pin = environment.get(ENV_OPA_SHA256)
     if not (isinstance(pin, str) and pin):
-        pin = environment.get(ENV_OPA_SHA256)
+        pin = _opa_config(config).get("sha256")
     if not pin:
         raise EvaluateError(
             "no sha256 pin for the opa binary (set opa.sha256 in the config "

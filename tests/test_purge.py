@@ -272,3 +272,20 @@ def test_cli_purge_rejects_garbage_threshold(tmp_path: Path):
     result = runner.invoke(app, ["purge", "--older-than", "soon", "--db", str(db)])
     assert result.exit_code == 2
     assert "invalid --older-than" in result.output
+
+
+def test_purge_invalidates_collector_state() -> None:
+    """Audit 2A3: purging a collector's aged contributions drops that collector's
+    cached state (ETag / since / tail), so the next scan re-fetches in full
+    instead of getting a 304 and never reloading the purged inventory."""
+    from agentspm.collectors.base import STATE_META_PREFIX
+
+    store = GraphStore()
+    _seed(store)
+    state_key = STATE_META_PREFIX + "gateway"
+    store.set_meta_json(state_key, {"inventory_etag": 'W/"abc"', "events_since": NEW})
+    assert store.get_meta_json(state_key) is not None
+
+    result = purge_store(store, CUTOFF)
+    assert result.contributions >= 1  # the OLD gateway contribution aged out
+    assert store.get_meta_json(state_key) is None  # collector state invalidated

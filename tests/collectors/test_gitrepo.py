@@ -274,3 +274,38 @@ def test_settings_token_from_env() -> None:
     )
     assert settings.token == "gl-tok"
     assert settings.provider == "gitlab"
+
+
+def test_github_json_envelope_is_refused_not_parsed() -> None:
+    """Audit 2A4: when the Contents API returns the JSON+base64 envelope (the
+    default without the raw media type) the collector must refuse it, not parse
+    the envelope as a manifest — and it must request the raw media type."""
+    import base64
+
+    manifest = "name: Claims triage\nowner: team-claims\nlifecycle: prod\n"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == f"/repos/{REPO}":
+            return httpx.Response(200, json={"default_branch": "main"})
+        if path == f"/repos/{REPO}/git/trees/main":
+            return httpx.Response(200, json={"truncated": False, "tree": [
+                {"path": "agents/claims.yaml", "type": "blob",
+                 "size": len(manifest), "sha": "sha-claims"}]})
+        if path.startswith(f"/repos/{REPO}/contents/"):
+            return httpx.Response(
+                200,
+                headers={"content-type": "application/json; charset=utf-8"},
+                json={"type": "file", "encoding": "base64", "name": "claims.yaml",
+                      "content": base64.b64encode(manifest.encode()).decode() + "\n"},
+            )
+        return httpx.Response(404, json={"message": f"no route {path}"})
+
+    collector, transport = _collector(handler, _github_settings())
+    result = collector.collect()
+    contents_req = [r for r in transport.requests if "/contents/" in r.url.path]
+    assert contents_req, "the collector must have fetched file contents"
+    assert contents_req[0].headers.get("accept") == "application/vnd.github.raw+json"
+    # The base64 envelope must NEVER become an asset named after the file.
+    names = [getattr(d, "name", None) for d in result.documents]
+    assert "claims.yaml" not in names

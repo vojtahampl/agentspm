@@ -9,6 +9,38 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-28
+
+Security and correctness fixes from a second, independent clean-room audit
+(finding IDs 2A*). No schema change; gateway contract stays 0.2.0.
+
+### Security
+- **2A1 (HIGH): a working-directory `agentspm.yaml` can no longer hijack the
+  run.** The implicit `./agentspm.yaml` (and example) discovery is removed —
+  config comes from `--config` / `AGENTSPM_CONFIG` only. In CI over an untrusted
+  checkout a planted config could otherwise redirect which OPA binary `evaluate`
+  runs (and the sha256 it is pinned against) and exfiltrate an env secret via a
+  collector's `token_env`. Defense in depth: the env `AGENTSPM_OPA_SHA256` pin
+  now wins over a config pin, and `token_env` / `client_secret_env` must name an
+  `AGENTSPM_*` variable.
+
+### Fixed
+- **2A2 (HIGH): shadow agents and event-derived edges no longer vanish on the
+  next scan.** Event facts are accumulated per agent in meta and projected
+  against the current inventory, instead of being recomputed from the current
+  batch (events are read once). `graph_hash` is stable across unchanged scans.
+- **2A3 (HIGH): a retention `purge` no longer strands the gateway inventory.**
+  Purge now invalidates the state (ETag/since/tail) of every collector whose
+  contributions it removed, so the next scan re-fetches instead of getting a
+  304 and leaving an empty graph.
+- **2A4 (HIGH): the gitrepo collector requests the GitHub raw media type** and
+  refuses a JSON Contents envelope rather than parsing its base64 body as a
+  manifest (which produced a nonsense asset).
+- **2A5: attested beats declared for every attribute, not a fixed allowlist.**
+  A declared manifest in any scanned repo can no longer override an attested
+  `lifecycle`/`owner`; it may still fill an attribute the attested source left
+  unset. Cross-collector value conflicts log `urn_attribute_conflict`.
+
 ## [0.1.6] - 2026-11-28
 
 Follow-up hardening and publishability pass from the same independent audit. No
@@ -297,7 +329,8 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/vojtahampl/agentspm/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/vojtahampl/agentspm/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4

@@ -85,6 +85,42 @@ def _seed(store):
     merge_batch(store, CollectorBatch("gateway", docs))
 
 
+def test_shadow_agent_persists_across_scans_without_replayed_events(store):
+    """Audit 2A2: a shadow agent seen once must not vanish on the next scan when
+    events are not replayed (the incremental stream cursor has advanced)."""
+    _seed(store)
+    r1 = derive(store, [_event(SHADOW, model=MODEL_M, enforcement=ENFORCEMENT)])
+    assert r1.shadow_agent_ids == (SHADOW,)
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+    # Next scan returns no new events — the shadow agent must still be reported.
+    r2 = derive(store, [])
+    assert r2.shadow_agent_ids == (SHADOW,)
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+
+
+def test_shadow_agent_clears_once_registered(store):
+    """Audit 2A2: the shadow label clears by itself when the agent later appears
+    in the inventory — without replaying the triggering event."""
+    _seed(store)
+    derive(store, [_event(SHADOW, model=MODEL_M)])
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+    merge_batch(
+        store,
+        CollectorBatch(
+            "gateway",
+            [
+                make_doc(
+                    id=SHADOW,
+                    name="Now registered",
+                    source=source("gateway", T1, "attested", "inventory/agents/shadow"),
+                )
+            ],
+        ),
+    )
+    derive(store, [])  # no event replay
+    assert store.get_meta_json(SHADOW_AGENTS_META) == []
+
+
 def test_new_agent_node_never_appears_from_events(store):
     """TC-11 / EGRESS-001: unknown agent -> shadow list, NEVER a node."""
     _seed(store)

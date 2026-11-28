@@ -274,8 +274,8 @@ def test_static_token_from_env_is_used_and_announced() -> None:
     """
     with capture_logs() as logs:
         settings = GatewaySettings.from_config(
-            {"base_url": BASE_URL, "token_env": "GW_STATIC"},
-            {"GW_STATIC": "example-not-a-secret"},
+            {"base_url": BASE_URL, "token_env": "AGENTSPM_GW_STATIC"},
+            {"AGENTSPM_GW_STATIC": "example-not-a-secret"},
         )
         collector = GatewayCollector(settings, http_settings=HttpSettings())
 
@@ -289,12 +289,12 @@ def test_oidc_wins_over_static_token() -> None:
     settings = GatewaySettings.from_config(
         {
             "base_url": BASE_URL,
-            "token_env": "GW_STATIC",
+            "token_env": "AGENTSPM_GW_STATIC",
             "token_url": "https://login.example.com/oauth2/token",
             "client_id": "cid",
         },
         {
-            "GW_STATIC": "example-not-a-secret",
+            "AGENTSPM_GW_STATIC": "example-not-a-secret",
             "AGENTSPM_GATEWAY_CLIENT_SECRET": "secret-value",
         },
     )
