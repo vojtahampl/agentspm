@@ -10,10 +10,10 @@ permissions:
   contents: read
 
 env:
-  # 1.21.2 -> 1.21.4 dne 27. 10. 2026: trivy nasel v pinnute binarce HIGH
-  # CVE-2026-111943 (crypto/x509 v go1.27.2, MITM pres nedouveryhodne
-  # intermediate certifikaty). 1.21.4 je postavena go1.27.3, tedy opravenou.
-  # Pin se nesnizuje — nizsi verze znamena vratit tu zranitelnost.
+  # 1.21.2 -> 1.21.4 on 2026-10-27: trivy found a HIGH CVE-2026-111943 in the
+  # pinned binary (crypto/x509 in go1.27.2, MITM via untrusted intermediate
+  # certificates). 1.21.4 is built with go1.27.3, i.e. the fixed one. The pin is
+  # never lowered — a lower version means reintroducing that vulnerability.
   OPA_VERSION: "1.21.4"
   OPA_SHA256: "2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630"
 
@@ -39,12 +39,13 @@ jobs:
         run: uv run bandit -c pyproject.toml -r src scripts --severity-level medium
       - name: pip-audit (enforcing — exit code gates the job)
         run: |
-          # `uv export` vypisuje CELOU uzamcenou tranzitivni mnozinu VCETNE hashu
-          # (dnes 1413 radku `--hash=`), takze `--no-deps` nize je spravne: soubor
-          # uz je kompletni uzaver a pip-audit nema co doresovat. pip-audit k tomu
-          # tiskne obecnou radu "users are encouraged to fully hash your pinned
-          # dependencies" -- ta se NA TENHLE pripad nevztahuje; neopravovat to
-          # odstranenim `--no-deps`, tim by se audit rozsiril o nezamcene verze.
+          # `uv export` emits the ENTIRE locked transitive set INCLUDING hashes
+          # (1413 `--hash=` lines today), so `--no-deps` below is correct: the
+          # file is already a complete closure and pip-audit has nothing to
+          # resolve. pip-audit also prints the generic advice "users are
+          # encouraged to fully hash your pinned dependencies" -- it does NOT
+          # apply here; do not "fix" it by dropping `--no-deps`, which would
+          # widen the audit to unlocked versions.
           uv export --locked --no-emit-project --format requirements.txt -o requirements-audit.txt
           uv run pip-audit -r requirements-audit.txt --no-deps --disable-pip
 
@@ -125,50 +126,57 @@ jobs:
         run: python3 scripts/identifier_scan.py --history
 
   secret-scan:
-    # P1 zadal "gitleaks/trufflehog + identifier_scan.py --history", ale v CI byl
-    # jen ten druhy. Sken tajemstvi tedy existoval jako VETA v docs/RELEASE-GATE.md,
-    # ne jako brana -- a veta nikdy nespadne. Dolozeno merenim 18. 10. 2026: gitleaks
-    # nad celou historii hlasi 0 nalezu, takze tenhle job startuje ze zelene a od
-    # teto chvile to hlida, misto aby to nekdo rucne pripominal pred publikaci.
+    # P1 asked for "gitleaks/trufflehog + identifier_scan.py --history", but CI
+    # had only the latter. The secret scan thus existed as a SENTENCE in
+    # docs/RELEASE-GATE.md, not as a gate -- and a sentence never fails. Measured
+    # 2026-10-18: gitleaks over the full history reports 0 findings, so this job
+    # starts green and guards it from now on instead of someone remembering to
+    # check by hand before publishing.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0 # cela historie, jinak sken kryje jen posledni commit
+          fetch-depth: 0 # full history, otherwise the scan covers only the last commit
       - name: gitleaks — full history (P1)
-        # Pripnuto na SHA, ne na tag: tag je pohybliva reference, a projekt, ktery
-        # pinuje OPA na sha256 a podepisuje artefakty, nema dovoz CI akce resit
-        # slabeji. SHA = tag v2.3.9.
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
-        env:
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_SUMMARY: "true"
+        # Pinned gitleaks BINARY, not the gitleaks-action: the action demands a
+        # paid GITLEAKS_LICENSE on pull_request events (it passes on push but
+        # fails every PR), which would make a required gate unmeetable through
+        # the PR flow the release process mandates. The binary needs no license,
+        # scans the full fetched history in git mode, and matches the sister
+        # gateway repo. Pinned by version + sha256, the same rigor as the OPA pin.
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            -o /tmp/gitleaks.tgz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-banner
 
   image-scan:
-    # P5 zada "pip-audit/trivy s exit-code != 0". pip-audit v jobu `security` je
-    # enforcing, ale image z Containerfile se do dneska nikde nestavel ani neskenoval.
-    # Proc to nestaci: v sesterskem projektu hlasil pip-audit 0 nalezu, zatimco sken
-    # IMAGE nasel 4 HIGH ve knihovnach vendorovanych uvnitr pipu. Audit deklarovanych
-    # zavislosti a sken vysledneho image jsou dve ruzne otazky.
+    # P5 asks for "pip-audit/trivy with exit-code != 0". pip-audit in the
+    # `security` job is enforcing, but the image from Containerfile had until now
+    # never been built or scanned anywhere. Why that is not enough: in a sister
+    # project pip-audit reported 0 findings while scanning the IMAGE found 4 HIGH
+    # in libraries vendored inside pip. Auditing declared dependencies and
+    # scanning the resulting image are two different questions.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: build image (Containerfile)
         run: docker build -f Containerfile -t agentspm:ci .
       - name: trivy — image, enforcing
-        # SHA = tag v0.36.0. Prvni pokus mel `@0.28.0`, coz NEEXISTUJE a job
-        # spadl na "unable to resolve action" -- tedy brana, ktera nemerila nic,
-        # jen hlasila cervenou ze spatneho duvodu. Verze akce patri overit, ne
-        # odhadnout.
+        # SHA = tag v0.36.0. The first attempt used `@0.28.0`, which DOES NOT
+        # EXIST and the job failed with "unable to resolve action" -- i.e. a gate
+        # that measured nothing, just reported red for the wrong reason. An
+        # action's version is to be verified, not guessed.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: agentspm:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "1" # NIKDY 0: brana, ktera nemuze selhat, nehlida nic
+          exit-code: "1" # NEVER 0: a gate that cannot fail guards nothing
           format: table
-          # Explicitni cesta misto spolehani na default: kazda vyjimka MUSI
-          # byt v reviewovanem .trivyignore s duvodem a podminkou odstraneni.
+          # Explicit path instead of relying on the default: every exception MUST
+          # live in a reviewed .trivyignore with a reason and a removal condition.
           trivyignores: .trivyignore
 
   language-lint:

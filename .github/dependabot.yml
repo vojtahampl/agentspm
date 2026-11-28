@@ -1,0 +1,26 @@
+# Dependabot keeps dependencies current (audit 0.1.6: no automated updates was
+# a supply-chain gap). The project is uv-managed — uv.lock is the single source
+# of truth and CI runs `uv sync --locked` — so Dependabot's uv ecosystem bumps
+# pyproject + uv.lock together. GitHub Actions are SHA-pinned (audit A7), so
+# action updates also arrive as reviewable PRs here. Updates are grouped to one
+# PR per ecosystem to keep review noise down.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      python-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"

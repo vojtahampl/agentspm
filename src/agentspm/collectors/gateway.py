@@ -44,6 +44,7 @@ from agentspm.collectors.base import (
     HttpSettings,
     SharedHttpClient,
     dedupe_documents,
+    is_insecure_base_url,
     register_collector,
     require_str,
 )
@@ -71,12 +72,12 @@ STATE_EVENTS_SINCE = "events_since"
 STATE_EVENTS_TAIL = "events_tail_hash"
 STATE_CHAIN_EPOCH = "events_chain_epoch"
 
-#: Jedna sekunda prekryvu pri inkrementalnim cteni. Casy udalosti maji
-#: sekundovou granularitu a gateway filtruje strictly-after, takze udalost
-#: zapsana do TEZE sekundy po predchozim cteni by se jinak uz neservirovala
-#: a jeji zmizeni by vypadalo jako odriznuty konec retezce (kontrakt 0.2.0
-#: `since`). Overlap radeji znovu nacte posledni sekundu; duplicity se
-#: zahodi podle record_hash.
+#: One second of overlap on incremental reads. Event times have second
+#: granularity and the gateway filters strictly-after, so an event written in
+#: the SAME second as the previous read would otherwise never be served again
+#: and its disappearance would look like a truncated chain tail (contract 0.2.0
+#: `since`). The overlap re-reads the last second instead; duplicates are
+#: dropped by record_hash.
 SINCE_OVERLAP_SECONDS = 1
 
 
@@ -89,10 +90,11 @@ class GatewaySettings:
     scope: str = "posture-reader"
     page_limit: int = 100
     downgrade_to_declared: bool = False  # SEC-D2 switch
-    #: Staticky bearer token z promenne prostredi. **Nizsi trida nez OIDC** a je
-    #: to vedoma odchylka: attestovana cesta (client credentials) vyzaduje na
-    #: strane gateway registrovanou aplikaci, a dokud neexistuje, nedal by se feed
-    #: odzkouset vubec. Pouziva se jen tehdy, kdyz neni `token_url`.
+    #: Static bearer token from an environment variable. **Lower trust class
+    #: than OIDC** and a deliberate deviation: the attested path (client
+    #: credentials) needs an application registered on the gateway side, and
+    #: until one exists the feed could not be exercised at all. Used only when
+    #: `token_url` is absent.
     static_token: str | None = None
 
     @classmethod
@@ -179,8 +181,8 @@ class GatewayCollector:
             rng=rng,
         )
         self._validator = validator if validator is not None else DocumentValidator()
-        #: Pravda, kdyz base_url je http:// na NE-loopback host — bearer token
-        #: by pak sel po drate nesifrovane. Loopback (demo, SSH tunel) je OK.
+        #: True when base_url is http:// on a non-loopback host — the bearer
+        #: token would then travel unencrypted. Loopback (demo, SSH tunnel) is OK.
         self._insecure_base_url = _is_insecure_base_url(settings.base_url)
         if self._insecure_base_url:
             log.warning(
@@ -191,14 +193,14 @@ class GatewayCollector:
                 ),
                 base_url=settings.base_url,
             )
-        #: Pravda, kdyz feed jede na statickem tokenu misto OIDC. Propise se do
-        #: CollectResult.warnings (ne jen do logu), aby nizsi trida autentizace
-        #: byla videt i v predavanych artefaktech (freshness/report).
+        #: True when the feed runs on a static token instead of OIDC. Propagated
+        #: into CollectResult.warnings (not only the log) so the lower auth class
+        #: is visible in the handed-off artefacts (freshness/report) too.
         self._static_token_in_use = False
         if token_provider is not None:
             self._token_provider: Callable[[], str] = token_provider
         elif settings.static_token and not settings.token_url:
-            # Vedoma odchylka od kontraktu, viz `GatewaySettings.static_token`.
+            # Deliberate contract deviation, see `GatewaySettings.static_token`.
             self._static_token_in_use = True
             log.warning(
                 "gateway_static_token_in_use",
@@ -331,8 +333,9 @@ class GatewayCollector:
             log.warning("gateway_events_rejected", reason=warning)
             return self._EventFetch(warning=warning, epoch=epoch, truncated=truncated)
         new_since = max(str(event.get("time", "")) for event in events) or None
-        # Dedup AZ po overeni retezce: overlap znovu precte posledni sekundu,
-        # ale hashe uz zname vracime jen jednou (kontrakt 0.2.0 `since`).
+        # Dedup only AFTER chain verification: the overlap re-reads the last
+        # second, but hashes we already know are returned only once (contract
+        # 0.2.0 `since`).
         fresh = tuple(
             e for e in events if str(e.get("record_hash")) not in seen_hashes
         )
@@ -387,13 +390,13 @@ class GatewayCollector:
 
         fetch = self._fetch_events(headers, since, stored_tail, seen)
 
-        # Chain epoch (kontrakt 0.2.0): zmena = gateway legitimne prestavela
-        # retezec (retence, nova verze projekce, nebo cerstva/obnovena
-        # instance DB). VSECHNY ulozene hashe jsou pak neplatne; re-ankorujeme
-        # od genesis misto toho, abychom davku navzdy odmitali jako manipulaci.
-        # Ulozeny stav BEZ epochy (stav z doby pred 0.2.0) proti gateway, ktera
-        # uz epochu hlasi, nelze overit — bezpecne je take re-ankorovat (jen
-        # tehdy, kdyz vubec mame ulozenou pozici retezce, kterou lze zneplatnit).
+        # Chain epoch (contract 0.2.0): a change means the gateway legitimately
+        # rebuilt the chain (retention, a new projection version, or a fresh/
+        # restored DB instance). ALL stored hashes are then invalid; we re-anchor
+        # from genesis instead of rejecting the batch forever as tampering.
+        # A stored state WITHOUT an epoch (a pre-0.2.0 state) against a gateway
+        # that now reports one cannot be verified — re-anchoring is also the safe
+        # choice (only when we hold a stored chain position that can be invalidated).
         if (
             stored_tail
             and fetch.epoch is not None
@@ -466,25 +469,16 @@ class GatewayCollector:
         )
 
 
-def _is_insecure_base_url(base_url: str) -> bool:
-    """True for http:// on a non-loopback host (bearer token in cleartext).
-
-    Loopback (127.0.0.0/8, ::1, localhost) is fine — demos and SSH-tunnelled
-    gateways ride plaintext locally without touching the wire (audit 0.1.5)."""
-    from urllib.parse import urlparse
-
-    parsed = urlparse(base_url)
-    if parsed.scheme != "http":
-        return False
-    host = (parsed.hostname or "").lower()
-    return host not in {"localhost", "::1"} and not host.startswith("127.")
+# Shared with the other credential-bearing collectors since audit A9 (0.1.6);
+# kept as a module alias so the existing call site and tests still import it.
+_is_insecure_base_url = is_insecure_base_url
 
 
 def _with_overlap(since: str) -> str:
-    """Posune ``since`` o jednu sekundu zpet (viz ``SINCE_OVERLAP_SECONDS``).
+    """Shift ``since`` back by one second (see ``SINCE_OVERLAP_SECONDS``).
 
-    Nerozparsovatelny vstup se vraci beze zmeny — radeji bez overlapu nez
-    s vymyslenym casem.
+    An unparseable input is returned unchanged — better no overlap than an
+    invented time.
     """
     try:
         instant = datetime.strptime(since, "%Y-%m-%dT%H:%M:%SZ").replace(

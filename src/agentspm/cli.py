@@ -89,7 +89,7 @@ ENV_DB = "AGENTSPM_DB"
 
 DEFAULT_DB = "agentspm.sqlite"
 _CONFIG_FALLBACKS = ("agentspm.yaml", "deploy/agentspm.example.yaml")
-#: Ten z fallbacku, ktery je soucasti repa a nikdy neni provozni konfiguraci.
+#: The fallback that ships in the repo and is never a production config.
 _EXAMPLE_CONFIG = "deploy/agentspm.example.yaml"
 
 EXIT_ERROR = 1

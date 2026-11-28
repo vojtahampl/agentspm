@@ -33,6 +33,7 @@ from typing import Any, Literal
 from agentspm.evaluate import (
     EvaluateError,
     find_policies_dir,
+    policy_pack_hash,
     resolve_opa_path,
     verify_opa_binary,
 )
@@ -150,6 +151,16 @@ def _check_policy_pack(
         results.append(
             CheckResult("controls metadata", "fail", f"controls.yaml not found at {controls}")
         )
+    # The report header carries the pack hash (audit 0.1.5); surface it here too
+    # (audit A3) so an operator can confirm the deployed pack matches what they
+    # expect before a scan, exactly as the OPA sha256 pin is confirmed above.
+    try:
+        pack_hash = policy_pack_hash(policies_dir)
+        results.append(
+            CheckResult("policy pack hash", "ok", f"sha256 {pack_hash[:16]}…")
+        )
+    except OSError as exc:
+        results.append(CheckResult("policy pack hash", "warn", f"could not hash pack: {exc}"))
     return results
 
 
@@ -199,10 +210,10 @@ def _check_permissions(
                 CheckResult("evidence store permissions", "ok", f"{evidence} ({mode:04o})")
             )
     if config_is_example and config_path is not None:
-        # Prikladova konfigurace v repu 0600 nikdy mit nebude (git prava
-        # neverzuje a soubor zadne tajemstvi nenese), takze varovat na ni znamena
-        # ucit uzivatele, ze `doctor` ma sum. Ocekavani 0600 plati na provozni
-        # konfiguraci; dokud zadna neni, rekneme to misto varovani.
+        # The shipped example config will never be 0600 (git does not version
+        # permissions and the file carries no secret), so warning on it would
+        # teach the user that `doctor` is noisy. The 0600 expectation applies to
+        # a production config; until there is one, say so instead of warning.
         results.append(
             CheckResult(
                 "config permissions",

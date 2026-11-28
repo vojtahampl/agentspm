@@ -51,6 +51,7 @@ from agentspm.collectors.base import (
     register_collector,
     require_str,
     urn_name_segment,
+    warn_insecure_base_urls,
 )
 from agentspm.collectors.entra import CLIENT_ASSERTION_TYPE, build_client_assertion
 from agentspm.models import AssetDocument
@@ -317,6 +318,14 @@ class PowerPlatformCollector:
         )
         self._validator = validator if validator is not None else DocumentValidator()
         self._now = now if now is not None else lambda: datetime.now(UTC)
+        warn_insecure_base_urls(
+            log,
+            self.name,
+            {
+                "api_base_url": settings.api_base_url,
+                "authority": settings.authority,
+            },
+        )
 
     # -- collect ------------------------------------------------------------------
 

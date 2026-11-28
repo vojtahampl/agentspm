@@ -67,6 +67,7 @@ from agentspm.collectors.base import (
     dedupe_documents,
     register_collector,
     require_str,
+    warn_insecure_base_urls,
 )
 from agentspm.models import AssetDocument
 from agentspm.validate import DocumentValidator
@@ -147,6 +148,10 @@ class EntraSettings:
     client_certificate_path: str | None = None
     client_secret: str | None = None
     include_grants: bool = False
+    #: When True, pull ONLY objects carrying the ``agentspm:agent`` tag via a
+    #: server-side Graph ``$filter`` instead of the whole directory (audit A12
+    #: data minimization). Default False preserves the full inventory behavior.
+    agent_tag_only: bool = False
     page_size: int = 100
 
     @classmethod
@@ -171,6 +176,7 @@ class EntraSettings:
             ),
             client_secret=env.get(secret_env) or None,
             include_grants=bool(config.get("include_grants", False)),
+            agent_tag_only=bool(config.get("agent_tag_only", False)),
             page_size=int(config.get("page_size", 100)),
         )
 
@@ -240,17 +246,34 @@ class GraphReadOnlyClient:
         self._http = http
         self._headers = {"Authorization": f"Bearer {token}"}
 
-    def get(self, url: str, *, params: Mapping[str, Any] | None = None) -> httpx.Response:
-        return self._http.get(url, headers=self._headers, params=params)
+    def get(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+    ) -> httpx.Response:
+        headers = (
+            self._headers if not extra_headers else {**self._headers, **extra_headers}
+        )
+        return self._http.get(url, headers=headers, params=params)
 
     def paged(
-        self, url: str, *, params: Mapping[str, Any] | None = None
+        self,
+        url: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        extra_headers: Mapping[str, str] | None = None,
     ) -> Iterator[dict[str, Any]]:
-        """Iterate a Graph collection following ``@odata.nextLink``."""
+        """Iterate a Graph collection following ``@odata.nextLink``.
+
+        ``extra_headers`` (e.g. ``ConsistencyLevel: eventual`` for an advanced
+        query) is sent on every page, not just the first — advanced queries
+        require the header on the ``@odata.nextLink`` follow-ups too."""
         next_url: str | None = url
         next_params = params
         while next_url:
-            response = self.get(next_url, params=next_params)
+            response = self.get(next_url, params=next_params, extra_headers=extra_headers)
             if response.status_code != 200:
                 raise CollectorError(
                     f"GET {next_url}: Graph returned {response.status_code}"
@@ -362,6 +385,14 @@ class EntraCollector:
         )
         self._validator = validator if validator is not None else DocumentValidator()
         self._now = now if now is not None else lambda: datetime.now(UTC)
+        warn_insecure_base_urls(
+            log,
+            self.name,
+            {
+                "graph_base_url": settings.graph_base_url,
+                "authority": settings.authority,
+            },
+        )
 
     # -- auth -------------------------------------------------------------------
 
@@ -551,10 +582,29 @@ class EntraCollector:
         documents: list[dict[str, Any]] = []
         agent_app_ids: set[str] = set()
 
+        # Audit A12 (data minimization): when agent_tag_only is set, scope the
+        # top-level application / service-principal queries to tagged objects
+        # server-side instead of pulling the whole directory. tags/any(...) is
+        # an advanced Graph query, so it requires $count=true plus the
+        # ConsistencyLevel: eventual header on every page.
+        tag_filter_params: dict[str, Any] = {}
+        tag_filter_headers: dict[str, str] | None = None
+        if settings.agent_tag_only:
+            tag_filter_params = {
+                "$filter": f"tags/any(a:a eq '{AGENT_TAG}')",
+                "$count": "true",
+            }
+            tag_filter_headers = {"ConsistencyLevel": "eventual"}
+
         applications = list(
             graph.paged(
                 self._graph_url("/applications"),
-                params={"$select": select["application"], "$top": settings.page_size},
+                params={
+                    "$select": select["application"],
+                    "$top": settings.page_size,
+                    **tag_filter_params,
+                },
+                extra_headers=tag_filter_headers,
             )
         )
         for app in applications:
@@ -586,7 +636,12 @@ class EntraCollector:
 
         for sp in graph.paged(
             self._graph_url("/servicePrincipals"),
-            params={"$select": select["servicePrincipal"], "$top": settings.page_size},
+            params={
+                "$select": select["servicePrincipal"],
+                "$top": settings.page_size,
+                **tag_filter_params,
+            },
+            extra_headers=tag_filter_headers,
         ):
             object_id = str(sp.get("id") or "")
             permissions = [
