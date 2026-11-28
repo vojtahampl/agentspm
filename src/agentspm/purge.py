@@ -30,6 +30,7 @@ from pathlib import Path
 
 from sqlmodel import col, delete, select
 
+from agentspm.collectors.base import STATE_META_PREFIX
 from agentspm.graph.store import (
     AssetRow,
     ContributionRow,
@@ -173,6 +174,15 @@ def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -
         for finding_id in orphan_findings:
             session.exec(delete(FindingRow).where(col(FindingRow.id) == finding_id))
         session.commit()
+
+    # Collector state (ETag / since / tail) is not dated, so the deletes above
+    # never touch it — but a stale inventory ETag then makes the next scan a
+    # 304 "unchanged", and the inventory this purge just removed would never
+    # reload (audit 2A3). Invalidate the state of every collector that lost a
+    # contribution so the next scan re-fetches in full and the graph self-heals.
+    affected_collectors = {collector for _, collector in old_contribs}
+    for collector in affected_collectors:
+        store.delete_meta(STATE_META_PREFIX + collector)
 
     # Outside the transaction: rewrite the file so purged rows leave no residue
     # in free pages (what `export` would otherwise package). Only worth it when

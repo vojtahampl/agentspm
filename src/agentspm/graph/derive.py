@@ -45,6 +45,9 @@ log = structlog.get_logger(__name__)
 
 SHADOW_AGENTS_META = "shadow_agents"
 UNATTESTED_DECLARATIONS_META = "unattested_declarations"
+#: Accumulated event-derived facts per agent, so derive survives incremental
+#: scans (events are read once; the stream advances). Audit 2A2.
+EVENTS_OBSERVED_META = "events_observed"
 GRAPH_HASH_META = "graph_hash"
 EVENTS_RAW_REF = "posture/events"
 
@@ -93,45 +96,76 @@ def derive(
     provenance: list[ProvenanceRow] = []
     derive_edges: list[EdgeRow] = []
 
-    # ---- events: shadow agents, last_seen, uses_model, routed_via ------------
-    shadow: set[str] = set()
-    unattested: set[str] = set()
-    last_seen: dict[str, str] = {}
-    observed_models: dict[str, dict[str, str]] = {}
-    observed_routing: dict[str, set[str]] = {}
+    # ---- events: accumulate across scans, then project (audit 2A2) -----------
+    # Events are read incrementally (the since/tail cursor advances) and are
+    # NOT replayed on later scans. Recomputing the derived facts from the
+    # current batch alone made shadow agents and the last_seen/uses_model/
+    # routed_via edges vanish on the very next scan (and graph_hash flap). So
+    # the raw facts are accumulated per agent in meta and projected here.
+    observed: dict[str, dict[str, Any]] = store.get_meta_json(EVENTS_OBSERVED_META) or {}
     for event in events:
         agent_id = event.get("agent_id")
         if not isinstance(agent_id, str) or not agent_id:
             continue
+        rec = observed.setdefault(agent_id, {})
+        rec["seen"] = True
         time = str(event.get("time", ""))
-        if agent_id not in known:
-            # EGRESS-001: a new Agent node NEVER appears from events.
-            shadow.add(agent_id)
-            continue
         # Z2: `agent_id` is a caller-declared header. Only an event the gateway
         # attested (registered client x URN pair) is evidence about THIS agent;
         # otherwise it is an unverified claim and must not write provenance.
         if event.get("attested") is not True:
-            unattested.add(agent_id)
+            rec["unattested"] = True
             continue
         # last_seen counts any attested activity; the model/routing edges below
         # additionally require an allowed decision (a denied request did not
         # actually use the model or route anywhere).
+        if time > str(rec.get("last_seen", "")):
+            rec["last_seen"] = time
         allowed = event.get("decision") == "allow"
-        if time > last_seen.get(agent_id, ""):
-            last_seen[agent_id] = time
         model_id = event.get("model_id")
-        if allowed and isinstance(model_id, str) and kinds.get(model_id) == "Model":
-            pair_times = observed_models.setdefault(agent_id, {})
-            if time > pair_times.get(model_id, ""):
-                pair_times[model_id] = time
+        if allowed and isinstance(model_id, str) and model_id:
+            models = rec.setdefault("models", {})
+            if time > str(models.get(model_id, "")):
+                models[model_id] = time
         enforcement_id = event.get("enforcement_id")
-        if (
-            allowed
-            and isinstance(enforcement_id, str)
-            and kinds.get(enforcement_id) == "EnforcementPoint"
-        ):
-            observed_routing.setdefault(agent_id, set()).add(enforcement_id)
+        if allowed and isinstance(enforcement_id, str) and enforcement_id:
+            routing = rec.setdefault("routing", [])
+            if enforcement_id not in routing:
+                routing.append(enforcement_id)
+    store.set_meta_json(EVENTS_OBSERVED_META, observed)
+
+    # Project the accumulated observations against the CURRENT inventory. Shadow
+    # = ever seen in events but absent from the inventory; it clears by itself
+    # once the agent is registered (appears in `known`). The model/enforcement
+    # kind checks run here (projection time) against the current graph.
+    shadow: set[str] = {
+        aid for aid, rec in observed.items() if rec.get("seen") and aid not in known
+    }
+    unattested: set[str] = {
+        aid for aid, rec in observed.items() if aid in known and rec.get("unattested")
+    }
+    last_seen: dict[str, str] = {
+        aid: str(rec["last_seen"])
+        for aid, rec in observed.items()
+        if aid in known and rec.get("last_seen")
+    }
+    observed_models: dict[str, dict[str, str]] = {}
+    observed_routing: dict[str, set[str]] = {}
+    for aid, rec in observed.items():
+        if aid not in known:
+            continue
+        models = {
+            m: str(t)
+            for m, t in (rec.get("models") or {}).items()
+            if kinds.get(m) == "Model"
+        }
+        if models:
+            observed_models[aid] = models
+        routing = {
+            e for e in (rec.get("routing") or []) if kinds.get(e) == "EnforcementPoint"
+        }
+        if routing:
+            observed_routing[aid] = routing
 
     if shadow:
         log.warning("shadow_agents_observed", count=len(shadow), agent_ids=sorted(shadow))
