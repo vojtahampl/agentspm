@@ -9,6 +9,64 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-28
+
+Pre-promotion hardening from an independent audit. No API or schema change;
+gateway contract stays 0.2.0.
+
+### Fixed
+- **Trust label follows the decisive input, not the asset source.** The report
+  now computes each finding's `attested`/`declared` label from the
+  per-attribute provenance of the control's inputs (weakest class wins), so a
+  `pass` whose deciding attribute (e.g. `owner`) was merged from a declared
+  collector is no longer labelled attested just because the asset's latest
+  contribution was attested. Cross-asset inputs are bounded out.
+- **Empty event batch while holding a chain tail is treated as truncation.**
+  The gateway collector no longer returns early on an empty batch: at the same
+  chain epoch the one-second `since` overlap always re-serves the tail, so
+  empty = the tail vanished (hidden truncation). A legitimate rebuild still
+  shows up as an epoch change and re-anchors with a warning. Threat model T-12
+  moves from *mitigated* to *bounded*.
+- **Policy pack resolution no longer trusts the working directory.** A bare
+  `./policies/v0.1` in the current directory is no longer a candidate (it let a
+  hostile working directory swap the pack while the version string stayed the
+  same); resolution is explicit env/config → packaged copy → repo checkout.
+  The report header now carries a **content hash of the pack** (`policy pack
+  hash`), so a swapped pack with the same version is visible.
+- **Purge now erases bytes, not just rows.** Purge runs `PRAGMA secure_delete`
+  and `VACUUM` so deleted content no longer lingers in the SQLite file that
+  `export` bundles, and the orphan sweep now also removes derived edges
+  (`delegates_to_closure`) whose endpoints were purged.
+- **Redaction catches non-email identifiers.** `DOMAIN\user` logons, plain
+  names under identity keys (`owner`, `upn`, …) and the Power Platform
+  `created_by_id` are now pseudonymised in the redacted profile and scrubbed
+  from logs, not just email-shaped values.
+- **The graph database defaults into the evidence store.** With an evidence
+  store configured, the default DB and its `*.freshness.json` live inside it
+  (0700) at `0600` instead of the world-readable working directory; the
+  pseudonymization key is created atomically (`O_CREAT|O_EXCL`, 0600) and a
+  pre-existing key directory is warned about rather than silently re-chmodded.
+- **doctor checks the graph database and masks proxy credentials.** An
+  explicitly configured graph DB that is group/other-readable now fails doctor
+  (it holds personal data); the DB file is created `0600`; and the proxy URL is
+  printed with its password masked (`user:***@host`).
+- **OPA pin-enforcement tests run in CI.** `test_cli.py` honours
+  `AGENTSPM_OPA_PATH`/`OPA_BIN`, so the two pin tests execute instead of being
+  skipped (previously 6 CLI tests skipped silently).
+
+### Security
+- **Every GitHub Actions `uses:` is pinned to a commit SHA** (not a moving
+  tag), including the privileged release job (`id-token: write`) — matching the
+  stated supply-chain policy that previously held for only two actions.
+- The gateway collector warns (in logs and in `CollectResult.warnings`) when
+  `base_url` is `http://` on a non-loopback host — the bearer token would
+  travel unencrypted.
+
+### Changed
+- The mock-gateway quickstart fixtures include one owner-less prod agent that
+  **fails** INV-001, so the demo shows the scanner catching a real governance
+  gap, not only green/unknown results.
+
 ## [0.1.4] - 2026-11-28
 
 Supersedes the prepared-but-unreleased 0.1.3 (its contents ship here) and
@@ -205,7 +263,8 @@ First public release line (v0.1 blueprint).
   DPIA screening), THREAT-MODEL.md, CONTROLS.md with NIS2/DORA/ZoKB/AI Act
   anchors carrying `status: verify` until confirmed.
 
-[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/vojtahampl/agentspm/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/vojtahampl/agentspm/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4
 [0.1.3]: https://github.com/vojtahampl/agentspm/compare/v0.1.2...v0.1.4
 [0.1.2]: https://github.com/vojtahampl/agentspm/compare/v0.1.1...v0.1.2

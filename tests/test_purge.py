@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -105,7 +106,9 @@ def test_purge_deletes_old_rows_and_orphans_only():
 
     assert result.assets == 1
     assert result.contributions == 1
-    assert result.edges == 1
+    # two edges go: the aged (URN_OLD, uses, URN_NEW) AND the dated-new
+    # (URN_NEW, uses, URN_OLD), which now dangles at the purged URN_OLD.
+    assert result.edges == 2
     # orphan sweep: provenance + finding of the deleted asset go with it
     assert result.provenance == 1
     assert result.findings == 1
@@ -115,20 +118,103 @@ def test_purge_deletes_old_rows_and_orphans_only():
         assert assets == {URN_NEW}
         findings = {row.id for row in list(session.exec(select(FindingRow)))}
         assert findings == {"f-new"}
-        # the undated derive edge survived
-        edges = {(row.src, row.type) for row in list(session.exec(select(EdgeRow)))}
-        assert (URN_NEW, "calls") in edges
-        assert (URN_OLD, "uses") not in edges
+        edges = {
+            (row.src, row.type, row.dst)
+            for row in list(session.exec(select(EdgeRow)))
+        }
+        # the undated derive edge between surviving assets survived
+        assert (URN_NEW, "calls", URN_NEW) in edges
+        # both edges touching the purged URN_OLD are gone (no dangling edge)
+        assert (URN_OLD, "uses", URN_NEW) not in edges
+        assert (URN_NEW, "uses", URN_OLD) not in edges
 
 
 def test_purge_dry_run_counts_without_deleting():
     store = GraphStore()
     _seed(store)
     result = purge_store(store, CUTOFF, dry_run=True)
-    assert result.total_rows == 5
+    # assets=1 + contribs=1 + edges=2 (aged + dangling) + provenance=1 + findings=1
+    assert result.total_rows == 6
     with store.session() as session:
         assert len(list(session.exec(select(AssetRow)))) == 2
         assert len(list(session.exec(select(FindingRow)))) == 2
+
+
+def test_purge_sweeps_undated_orphan_derived_edge():
+    """Finding #4: an undated derived edge to a purged asset must not survive.
+
+    ``delegates_to_closure`` edges carry no ``collected_at`` (derive writes
+    ""), so they never age out on their own; when their endpoint asset is
+    purged the edge would dangle at a URN retention has removed. The orphan
+    sweep must take it, while leaving the undated derive edge whose endpoints
+    both survive untouched.
+    """
+    store = GraphStore()
+    _seed(store)
+    with store.session() as session:
+        session.add(
+            EdgeRow(src=URN_NEW, type="delegates_to_closure", dst=URN_OLD,
+                    source_collector="derive", collected_at="")
+        )
+        session.commit()
+
+    purge_store(store, CUTOFF)
+
+    with store.session() as session:
+        remaining = {
+            (row.src, row.type, row.dst)
+            for row in list(session.exec(select(EdgeRow)))
+        }
+    # dangling undated closure edge to the purged URN_OLD is gone ...
+    assert (URN_NEW, "delegates_to_closure", URN_OLD) not in remaining
+    # ... but the undated derive self-edge between surviving assets stays.
+    assert (URN_NEW, "calls", URN_NEW) in remaining
+
+
+def test_purge_vacuums_so_deleted_content_leaves_no_file_trace(tmp_path: Path):
+    """Finding #4: after a real purge the raw .sqlite carries no purged content.
+
+    SQLite keeps deleted rows' bytes in free pages until the file is rewritten,
+    and ``export`` packages that raw file -> purged PII would leak. The leak is
+    forced deterministically regardless of the local SQLite build's
+    ``secure_delete`` default: a side connection with ``secure_delete`` OFF
+    deletes marker rows, leaving their bytes in free pages that only ``VACUUM``
+    (the fix) reclaims.
+    """
+    marker = b"claims-triage-UNIQUE-7f3a2b"
+    db = tmp_path / "graph.sqlite"
+    store = GraphStore(db)
+    _seed(store)  # URN_OLD ages out -> this purge really deletes something
+
+    # Accumulate leaked free-page content the way a vulnerable build would over
+    # prior scans: secure_delete OFF, insert marker rows, delete them (no vacuum).
+    raw = sqlite3.connect(db)
+    raw.execute("PRAGMA secure_delete=OFF")
+    for i in range(300):
+        raw.execute(
+            "INSERT INTO assets VALUES (?,?,?,?,?,?,?)",
+            (
+                f"leak-{i}", "Agent", "0.1",
+                f'{{"owner":"claims-triage-UNIQUE-7f3a2b-{i}-padpadpadpadpad"}}',
+                "gateway", OLD, f"h{i}",
+            ),
+        )
+    raw.commit()
+    raw.execute("DELETE FROM assets WHERE id LIKE 'leak-%'")
+    raw.commit()
+    raw.close()
+    assert db.read_bytes().count(marker) > 0  # leak is present before purge
+
+    result = purge_store(store, CUTOFF)
+    assert result.assets == 1  # a real purge occurred -> VACUUM runs
+
+    # VACUUM rewrote the file: no purged bytes remain and no free pages linger.
+    assert db.read_bytes().count(marker) == 0
+    with GraphStore(db).session() as session:
+        free = session.connection().exec_driver_sql(
+            "PRAGMA freelist_count"
+        ).fetchone()
+    assert free[0] == 0
 
 
 def test_purge_marker_records_enforcement():

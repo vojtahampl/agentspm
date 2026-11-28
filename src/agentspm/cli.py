@@ -22,6 +22,7 @@ environment variables (FR-D5); this module never hard-codes tenant state.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -147,6 +148,15 @@ def _db_path(db_opt: Path | None, config: Mapping[str, Any]) -> Path:
     configured = config.get("database")
     if isinstance(configured, str) and configured:
         return Path(configured)
+    # No explicit DB: default INTO the evidence store (0700) when one is set,
+    # not the world-readable working directory — the graph DB holds personal
+    # data (audit A5). Falls back to the cwd only without an evidence store.
+    try:
+        evidence = resolve_evidence_store(config)
+    except Exception:
+        evidence = None
+    if evidence is not None:
+        return Path(evidence) / DEFAULT_DB
     return Path(DEFAULT_DB)
 
 
@@ -267,6 +277,9 @@ def scan(
     freshness_path.write_text(
         json.dumps(freshness, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
+    # Freshness carries collector URNs/counts — keep it 0600 like the DB (A5).
+    with contextlib.suppress(OSError):
+        freshness_path.chmod(0o600)
 
     assets_total = len(store.list_asset_rows())
     for outcome in outcomes:
@@ -363,11 +376,9 @@ def report(
         raise _fail(f"unknown profile {profile!r} (use redacted or full)", EXIT_CONFIG)
     cfg, _ = _load_cli_config(config)
     store = GraphStore(_db_path(db, cfg))
-    try:
-        report_model = build_report(store, cfg, profile=profile)
-    except ReportError as exc:
-        raise _fail(str(exc)) from exc
 
+    # Load the control pack up front: it drives SARIF rules AND the per-finding
+    # trust label (computed from the decisive inputs' provenance, audit 0.1.5).
     controls: list[dict[str, Any]] | None
     try:
         controls = load_controls(find_policies_dir(cfg))
@@ -375,6 +386,11 @@ def report(
         if fmt == "sarif":
             raise _fail(f"SARIF needs the policy pack metadata: {exc}") from exc
         controls = None
+
+    try:
+        report_model = build_report(store, cfg, profile=profile, controls=controls)
+    except ReportError as exc:
+        raise _fail(str(exc)) from exc
 
     evidence_store = resolve_evidence_store(cfg)
     extension = {"md": "md", "json": "json", "sarif": "sarif"}[fmt]

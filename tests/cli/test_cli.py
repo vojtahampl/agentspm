@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import shutil
 import stat
 import subprocess
@@ -129,7 +130,7 @@ def test_scan_mock_gateway_populates_graph_and_freshness(tmp_path: Path) -> None
     assert result.exit_code == 0, result.output
     db_path = Path(env["AGENTSPM_DB"])
     store = GraphStore(db_path)
-    assert len(store.list_asset_rows()) == 9
+    assert len(store.list_asset_rows()) == 10
     assert store.get_meta("synthetic_data") == "true"
     assert store.get_meta(META_SCAN_ID)
     freshness = json.loads(
@@ -205,9 +206,7 @@ def test_evaluate_without_pin_is_a_hard_fail(tmp_path: Path) -> None:
 
 
 def test_evaluate_with_wrong_pin_is_a_hard_fail(tmp_path: Path) -> None:
-    opa = shutil.which("opa") or str(Path.home() / ".local" / "bin" / "opa")
-    if not Path(opa).is_file():
-        pytest.skip("opa binary not available")
+    opa = _opa_or_skip()
     env = _base_env(tmp_path)
     env["AGENTSPM_OPA_PATH"] = opa
     env["AGENTSPM_OPA_SHA256"] = "0" * 64
@@ -390,10 +389,22 @@ def _doctor_config(opa: str) -> dict[str, Any]:
 
 
 def _opa_or_skip() -> str:
-    opa = shutil.which("opa") or str(Path.home() / ".local" / "bin" / "opa")
-    if not Path(opa).is_file():
-        pytest.skip("opa binary not available")
-    return opa
+    """Locate a usable OPA binary, honouring the env CI uses to pin it.
+
+    CI never puts OPA on PATH; it exports AGENTSPM_OPA_PATH (the same variable
+    `agentspm evaluate` reads) so the pin-enforcement tests actually run instead
+    of skipping. Fall back to OPA_BIN, PATH and ~/.local/bin for local checkouts.
+    """
+    candidates = (
+        os.environ.get("AGENTSPM_OPA_PATH"),
+        os.environ.get("OPA_BIN"),
+        shutil.which("opa"),
+        str(Path.home() / ".local" / "bin" / "opa"),
+    )
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    pytest.skip("opa binary not available")
 
 
 def _status(results: list[CheckResult], name: str) -> str:
@@ -509,3 +520,59 @@ def test_doctor_cli_exits_nonzero_and_lists_failures(tmp_path: Path) -> None:
     assert "opa sha256 pin" in _all_output(result)
     assert "age recipients" in _all_output(result)
     assert "check(s) failed" in _all_output(result)
+
+
+# -- graph database permissions (audit #5) ---------------------------------------
+
+
+def test_graph_store_creates_db_mode_0600(tmp_path: Path) -> None:
+    """A freshly created graph DB (personal data) must not be world/group-readable."""
+    db = tmp_path / "fresh.sqlite"
+    GraphStore(db)
+    assert stat.S_IMODE(db.stat().st_mode) == 0o600
+
+
+def test_doctor_fails_on_world_readable_graph_database(tmp_path: Path) -> None:
+    """A group/other-readable graph DB is a disclosure -> doctor FAILS."""
+    db = tmp_path / "graph.sqlite"
+    GraphStore(db)
+    db.chmod(0o644)  # a deployment that loosened the file
+    results = run_doctor({"database": str(db)}, env={})
+    perms = [r for r in results if r.name == "graph database permissions"]
+    assert perms and perms[0].status == "fail"
+    assert "0600" in perms[0].detail
+
+
+def test_doctor_ok_on_0600_graph_database_from_config_or_env(tmp_path: Path) -> None:
+    db = tmp_path / "graph.sqlite"
+    GraphStore(db)  # created 0600 by the store
+    assert _status(run_doctor({"database": str(db)}, env={}), "graph database permissions") == "ok"
+    # AGENTSPM_DB is the path CI/deployments pass; it must be checked too.
+    env_results = run_doctor({}, env={"AGENTSPM_DB": str(db)})
+    assert _status(env_results, "graph database permissions") == "ok"
+
+
+def test_doctor_skips_graph_db_check_when_unconfigured(tmp_path: Path) -> None:
+    """No `database:` and no AGENTSPM_DB -> the bare cwd default is not checked."""
+    results = run_doctor({}, env={})
+    assert not any(r.name.startswith("graph database") for r in results)
+
+
+# -- proxy credential masking (audit #10) ----------------------------------------
+
+
+def test_doctor_masks_proxy_password(tmp_path: Path) -> None:
+    """The proxy password must never reach doctor's output."""
+    env = {"HTTPS_PROXY": "http://proxyuser:example-pw@proxy.example.com:8080"}
+    proxy = [r for r in run_doctor({}, env=env) if r.name == "proxy"]
+    assert proxy and proxy[0].status == "ok"
+    assert "example-pw" not in proxy[0].detail
+    assert "proxyuser:***@proxy.example.com:8080" in proxy[0].detail
+
+
+def test_doctor_masks_proxy_password_without_scheme(tmp_path: Path) -> None:
+    env = {"HTTPS_PROXY": "proxyuser:example-pw@proxy.example.com:8080"}
+    proxy = [r for r in run_doctor({}, env=env) if r.name == "proxy"]
+    assert proxy and proxy[0].status == "warn"
+    assert "example-pw" not in proxy[0].detail
+    assert "proxyuser:***@" in proxy[0].detail

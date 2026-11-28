@@ -19,6 +19,9 @@ COLLECTED_AT = "2026-10-15T17:20:00Z"
 
 AGENT_URN = "agentspm:agent:contoso:claims-triage"
 AGENT2_URN = "agentspm:agent:contoso:policy-summarizer"
+# A prod agent shipped WITHOUT an owner — the quickstart's one real fail
+# (INV-001), so the demo shows the tool catching something, not just passing.
+AGENT3_URN = "agentspm:agent:contoso:invoice-drafter"
 SHADOW_AGENT_URN = "agentspm:agent:contoso:shadow-notetaker"
 MODEL_URN = "agentspm:model:contoso:azure-gpt5-sweden"
 TOOL_URN = "agentspm:tool:contoso:servicenow-mcp"
@@ -39,7 +42,8 @@ def _source(raw_ref: str, *, trust_class: str = "attested") -> dict[str, Any]:
 
 
 def inventory_documents() -> list[dict[str, Any]]:
-    """All 8 node kinds (plus a second agent) as served by /posture/inventory."""
+    """All 8 node kinds (plus a second agent and a third, owner-less prod agent
+    that fails INV-001) as served by /posture/inventory."""
     return [
         {
             "kind": "Agent",
@@ -77,6 +81,22 @@ def inventory_documents() -> list[dict[str, Any]]:
                 "routed_via": ENFORCEMENT_URN,
             },
             "source": _source("inventory/agents/policy-summarizer"),
+        },
+        {
+            # Deployed to prod with no owner → INV-001 fail. This is the demo's
+            # one real failing case: proof the scanner catches governance gaps,
+            # not just green-lights an estate (audit 0.1.5 #14).
+            "kind": "Agent",
+            "id": AGENT3_URN,
+            "schema_version": "0.1",
+            "name": "Invoice drafter",
+            "owner": "",
+            "lifecycle": "prod",
+            "edges": {
+                "uses_model": [MODEL_URN],
+                "routed_via": ENFORCEMENT_URN,
+            },
+            "source": _source("inventory/agents/invoice-drafter"),
         },
         {
             "kind": "Model",

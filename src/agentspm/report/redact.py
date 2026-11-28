@@ -13,14 +13,15 @@ Redaction contract (binding, from the dev plan and the F4 delta addendum):
   is itself personal data (RP-05): it is written ONLY next to the key (the
   evidence store), never into a report.
 * **The redacted profile never contains a raw UPN / e-mail / person object
-  id.** Structure-aware redaction handles the known person-bearing keys;
-  a regex sweep over every remaining string value catches e-mail-shaped
-  values anywhere; :func:`assert_no_personal_identifiers` is the final
-  defense-in-depth gate over the rendered output.
+  id.** Structure-aware redaction pseudonymizes the known person-bearing keys
+  regardless of value shape; a regex sweep over every remaining string value
+  catches e-mail- and ``DOMAIN\\user``-shaped values anywhere;
+  :func:`assert_no_personal_identifiers` is the final defense-in-depth gate
+  over the rendered output.
 * **Logs** (INV-03): :func:`redact_processor` is a structlog processor that
-  scrubs e-mail/UPN-shaped values and secret-shaped tokens from every log
-  event. Log scrubbing uses fixed placeholders (not aliases): logging must
-  never need the pseudonymization key.
+  scrubs e-mail/UPN- and ``DOMAIN\\user``-shaped values and secret-shaped
+  tokens from every log event. Log scrubbing uses fixed placeholders (not
+  aliases): logging must never need the pseudonymization key.
 """
 
 from __future__ import annotations
@@ -39,6 +40,8 @@ from typing import Any
 
 import structlog
 
+log = structlog.get_logger(__name__)
+
 ENV_PSEUDO_KEY_PATH = "AGENTSPM_PSEUDO_KEY_PATH"
 PSEUDO_KEY_FILENAME = "pseudonymization.key"
 PSEUDO_MAP_FILENAME = "pseudonym-map.json"
@@ -46,19 +49,33 @@ PSEUDO_MAP_FILENAME = "pseudonym-map.json"
 _ALIAS_HEX_LEN = 10
 _KEY_BYTES = 32
 
-#: keys whose non-empty string value is a person identifier when it is
-#: e-mail/UPN-shaped (team/role owner values stay readable).
+#: keys whose non-empty string value is a person identifier regardless of its
+#: shape. A value under one of these keys IS the identifier (an e-mail, a UPN,
+#: a DOMAIN\\user down-level logon or a bare name), so it is pseudonymized even
+#: when it is not e-mail-shaped (audit #11). Only "" (known-absent) survives.
+#: Role/team names belong under non-identity keys (``team``), which stay
+#: readable via the free-text sweep.
 _PERSON_KEYS = frozenset({"owner", "upn", "userprincipalname", "email", "mail"})
 #: keys whose non-empty string value is always a git identity.
 _COMMITTER_KEYS = frozenset(
     {"committer", "author", "committer_email", "author_email", "committer_identity"}
 )
 #: keys that carry a person/directory object id.
-_OBJECT_ID_KEYS = frozenset({"object_id", "objectid"})
+_OBJECT_ID_KEYS = frozenset(
+    # `created_by_id` is the systemuser GUID of the person who created a
+    # discovered agent (power-platform x-discovery) — a personal identifier
+    # (audit A11).
+    {"object_id", "objectid", "created_by_id", "createdby_id"}
+)
 #: parent keys under which a generic "id" is a person object id (owner lists).
 _PERSON_ID_PARENTS = frozenset({"owner", "owners"})
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+#: NetBIOS / down-level logon name (``DOMAIN\user``) — a person identifier that
+#: the e-mail sweep misses because it carries no ``@`` (audit #11). The domain
+#: part is a single label; the single backslash separates it from the account.
+NETBIOS_LOGON_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,30}\\[A-Za-z0-9._\-]+")
 
 # Secret-shaped token patterns for the log filter. Literals are concatenated
 # so the committed source never matches the pre-commit secret scan itself.
@@ -74,6 +91,7 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _EMAIL_PLACEHOLDER = "[redacted:email]"
+_IDENTITY_PLACEHOLDER = "[redacted:identity]"
 _SECRET_PLACEHOLDER = "[redacted:secret]"
 
 
@@ -98,17 +116,31 @@ def resolve_pseudo_key_path(
 
 
 def load_or_create_key(path: Path) -> bytes:
-    """Load the HMAC key; generate it on first use (0600, parent dir 0700)."""
+    """Load the HMAC key; generate it on first use (0600, created atomically).
+
+    Only a parent directory that we create ourselves is tightened to 0700 — we
+    never silently re-chmod a pre-existing (possibly shared) directory; instead
+    we warn. The key file is created with ``O_CREAT|O_EXCL`` at mode 0600 so it
+    is never briefly world-readable and never races another writer (audit A8)."""
     if path.is_file():
         key = bytes.fromhex(path.read_text(encoding="utf-8").strip())
         if len(key) < 16:
             raise RedactionError(f"pseudonymization key at {path} is too short")
         return key
+    parent_existed = path.parent.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.parent.chmod(0o700)
+    if not parent_existed:
+        path.parent.chmod(0o700)  # ours to tighten
+    elif (path.parent.stat().st_mode & 0o077) != 0:
+        log.warning(
+            "pseudonymization_key_dir_permissive",
+            directory=str(path.parent),
+            detail="existing key directory is group/other-accessible; not altered",
+        )
     key = secrets.token_bytes(_KEY_BYTES)
-    path.write_text(key.hex() + "\n", encoding="utf-8")
-    path.chmod(0o600)
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(key.hex() + "\n")
     return key
 
 
@@ -127,8 +159,9 @@ class Pseudonymizer:
         return alias
 
     def redact_text(self, text: str, prefix: str = "user") -> str:
-        """Replace every e-mail/UPN-shaped substring with its alias."""
-        return EMAIL_RE.sub(lambda match: self.alias(match.group(0), prefix), text)
+        """Replace every e-mail/UPN- or ``DOMAIN\\user``-shaped substring with its alias."""
+        aliased = EMAIL_RE.sub(lambda match: self.alias(match.group(0), prefix), text)
+        return NETBIOS_LOGON_RE.sub(lambda match: self.alias(match.group(0), prefix), aliased)
 
     def write_mapping(self, directory: Path) -> Path | None:
         """Merge the collected mapping into ``<directory>/pseudonym-map.json``.
@@ -172,9 +205,14 @@ def _redact_string(value: str, key: str, parent_key: str, pseudo: Pseudonymizer)
         return pseudo.alias(value, "user")
     if lowered == "id" and parent_key.lower() in _PERSON_ID_PARENTS:
         return pseudo.alias(value, "user")
-    if lowered in _PERSON_KEYS and "@" in value:
+    if lowered in _PERSON_KEYS:
+        # The whole value IS the identifier under an identity key: alias it
+        # regardless of shape (e-mail, UPN, DOMAIN\\user or a bare name), so a
+        # non-e-mail-shaped owner/upn no longer leaks (audit #11). "" is handled
+        # above as known-absent and never reaches here.
         return pseudo.alias(value, "user")
-    # Sweep: e-mail-shaped substrings anywhere else (free-text evidence etc.).
+    # Sweep: e-mail- and DOMAIN\\user-shaped substrings anywhere else
+    # (free-text evidence etc.); other free text stays readable.
     return pseudo.redact_text(value)
 
 
@@ -209,6 +247,7 @@ def assert_no_personal_identifiers(text: str) -> None:
 
 def _scrub_text(text: str) -> str:
     scrubbed = EMAIL_RE.sub(_EMAIL_PLACEHOLDER, text)
+    scrubbed = NETBIOS_LOGON_RE.sub(_IDENTITY_PLACEHOLDER, scrubbed)
     for pattern in _SECRET_PATTERNS:
         scrubbed = pattern.sub(_SECRET_PLACEHOLDER, scrubbed)
     return scrubbed
@@ -265,6 +304,7 @@ def configure_logging(level: int = logging.INFO) -> None:
 __all__ = [
     "EMAIL_RE",
     "ENV_PSEUDO_KEY_PATH",
+    "NETBIOS_LOGON_RE",
     "PSEUDO_KEY_FILENAME",
     "PSEUDO_MAP_FILENAME",
     "Pseudonymizer",

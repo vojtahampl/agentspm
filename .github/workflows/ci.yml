@@ -21,8 +21,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv sync --locked
       - name: ruff
         run: uv run ruff check .
@@ -32,8 +32,8 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv sync --locked
       - name: bandit (SAST, enforcing — MEDIUM+ blocks per .vuln-scan-config.yaml)
         run: uv run bandit -c pyproject.toml -r src scripts --severity-level medium
@@ -51,8 +51,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv sync --locked
       - name: download OPA (pinned; policy findings tests shell out to it)
         run: |
@@ -67,8 +67,8 @@ jobs:
   schema-validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv sync --locked
       - name: validate schema examples against the v0.1 schema
         run: uv run python scripts/validate_examples.py
@@ -76,7 +76,7 @@ jobs:
   opa:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: download OPA (pinned version + sha256)
         run: |
           curl -sSfL -o opa "https://openpolicyagent.org/downloads/v${OPA_VERSION}/opa_linux_amd64_static"
@@ -96,8 +96,8 @@ jobs:
   offline-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - name: build the wheel
         run: uv build
       - name: prepare the offline wheelhouse (locked runtime deps, wheels only)
@@ -116,7 +116,7 @@ jobs:
   identifier-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # full history for the --history scan
       - name: identifier scan — worktree (NFR-D1)
@@ -132,7 +132,7 @@ jobs:
     # teto chvile to hlida, misto aby to nekdo rucne pripominal pred publikaci.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # cela historie, jinak sken kryje jen posledni commit
       - name: gitleaks — full history (P1)
@@ -152,7 +152,7 @@ jobs:
     # zavislosti a sken vysledneho image jsou dve ruzne otazky.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: build image (Containerfile)
         run: docker build -f Containerfile -t agentspm:ci .
       - name: trivy — image, enforcing
@@ -174,15 +174,15 @@ jobs:
   language-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: language lint (BLOCK outside docs/decisions/)
         run: python3 scripts/language_lint.py
 
   policy-lints:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv sync --locked
       - name: default-pass lint (fail-open ban in rego)
         run: python3 scripts/default_pass_lint.py

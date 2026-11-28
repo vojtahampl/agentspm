@@ -125,10 +125,33 @@ class GraphStore:
             )
         else:
             self._engine = create_engine(f"sqlite:///{path}")
+        # The graph DB holds the full asset graph (personal data); SQLite creates
+        # the file under the umask (commonly 0644). Tighten a freshly created file
+        # to 0600 so group/other cannot read it (audit #5). create_all() opens the
+        # first connection, which is what actually creates the file on disk.
+        db_file = Path(path) if path is not None else None
+        db_is_new = db_file is not None and not db_file.exists()
         SQLModel.metadata.create_all(self._engine)
+        if db_file is not None and db_is_new:
+            db_file.chmod(0o600)
 
     def session(self) -> Session:
         return Session(self._engine)
+
+    def vacuum(self) -> None:
+        """Rewrite the database file so deleted content leaves no trace (GAP-GDPR-08).
+
+        SQLite keeps the content of deleted rows in free pages until the file is
+        rewritten; an evidence ``export`` of the raw ``.sqlite`` would otherwise
+        still carry purged PII (it lives in those free pages, not in any row).
+        ``VACUUM`` rewrites the file without the free pages, so the purged bytes
+        are physically gone. It cannot run inside a transaction, hence a
+        dedicated AUTOCOMMIT connection.
+        """
+        with self._engine.connect().execution_options(
+            isolation_level="AUTOCOMMIT"
+        ) as conn:
+            conn.exec_driver_sql("VACUUM")
 
     # -- meta -----------------------------------------------------------------
 

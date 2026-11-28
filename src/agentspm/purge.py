@@ -80,12 +80,27 @@ def _is_older(value: str, cutoff: datetime) -> bool:
 def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -> PurgeResult:
     """Delete graph rows older than ``cutoff``; always sweep orphaned rows.
 
-    Orphan sweep (provenance/findings whose asset no longer exists) runs even
-    when no row aged out: an orphan is stale by construction, whatever its
-    timestamp claims.
+    Orphan sweep (provenance/findings/edges whose asset no longer exists) runs
+    even when no row aged out: an orphan is stale by construction, whatever its
+    timestamp claims. Edges are swept whenever either endpoint is one of the
+    assets being deleted now — including undated derived edges such as
+    ``delegates_to_closure``, which never age out on their own and would
+    otherwise dangle at a URN retention has just removed.
+
+    A real purge (not a dry run, and something was actually deleted) ends with
+    ``VACUUM`` so the deleted bytes leave no trace in the file an ``export``
+    would ship (GAP-GDPR-08); ``secure_delete`` zeroes freed pages in the
+    meantime. VACUUM cannot run inside a transaction, so it runs after the
+    session has committed and closed.
     """
     result = PurgeResult(cutoff=cutoff.isoformat(), dry_run=dry_run)
     with store.session() as session:
+        if not dry_run:
+            # Zero freed pages as we delete, so purged content does not linger
+            # in free pages even on SQLite builds compiled with secure_delete
+            # off (the upstream default). VACUUM below is the full guarantee.
+            session.connection().exec_driver_sql("PRAGMA secure_delete = ON")
+
         old_asset_ids = [
             row.id
             for row in session.exec(select(AssetRow))
@@ -96,15 +111,23 @@ def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -
             for row in session.exec(select(ContributionRow))
             if _is_older(row.collected_at, cutoff)
         ]
-        old_edges = [
-            (row.src, row.type, row.dst, row.source_collector)
-            for row in session.exec(select(EdgeRow))
-            if _is_older(row.collected_at, cutoff)
-        ]
+        deleted_asset_ids = set(old_asset_ids)
+        # An edge is removed when it aged out OR when either endpoint is an
+        # asset being deleted now (the edge would otherwise dangle). Dedup via
+        # a dict keyed by edge identity keeps the count and the deletes honest.
+        edges_to_delete: dict[tuple[str, str, str, str], None] = {}
+        for row in session.exec(select(EdgeRow)):
+            key = (row.src, row.type, row.dst, row.source_collector)
+            if (
+                _is_older(row.collected_at, cutoff)
+                or row.src in deleted_asset_ids
+                or row.dst in deleted_asset_ids
+            ):
+                edges_to_delete[key] = None
 
         surviving_assets = {
             row.id for row in session.exec(select(AssetRow))
-        } - set(old_asset_ids)
+        } - deleted_asset_ids
         orphan_provenance = [
             (row.asset_id, row.attr)
             for row in session.exec(select(ProvenanceRow))
@@ -118,7 +141,7 @@ def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -
 
         result.assets = len(old_asset_ids)
         result.contributions = len(old_contribs)
-        result.edges = len(old_edges)
+        result.edges = len(edges_to_delete)
         result.provenance = len(orphan_provenance)
         result.findings = len(orphan_findings)
 
@@ -133,7 +156,7 @@ def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -
                 .where(col(ContributionRow.asset_id) == asset_id)
                 .where(col(ContributionRow.collector) == collector)
             )
-        for src, type_, dst, source_collector in old_edges:
+        for src, type_, dst, source_collector in edges_to_delete:
             session.exec(
                 delete(EdgeRow)
                 .where(col(EdgeRow.src) == src)
@@ -150,6 +173,12 @@ def purge_store(store: GraphStore, cutoff: datetime, *, dry_run: bool = False) -
         for finding_id in orphan_findings:
             session.exec(delete(FindingRow).where(col(FindingRow.id) == finding_id))
         session.commit()
+
+    # Outside the transaction: rewrite the file so purged rows leave no residue
+    # in free pages (what `export` would otherwise package). Only worth it when
+    # a real purge actually removed something.
+    if not dry_run and result.total_rows > 0:
+        store.vacuum()
     return result
 
 

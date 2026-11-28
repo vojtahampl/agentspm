@@ -41,6 +41,7 @@ META_SCAN_COLLECTORS = "scan_collectors"
 META_DROPPED_DOCUMENTS = "dropped_documents"
 META_SYNTHETIC_DATA = "synthetic_data"
 META_POLICY_PACK_VERSION = "policy_pack_version"
+META_POLICY_PACK_HASH = "policy_pack_hash"
 META_FINDINGS_DROPPED = "findings_dropped"
 
 ENV_EVIDENCE_STORE = "AGENTSPM_EVIDENCE_STORE"
@@ -148,10 +149,51 @@ def _coverage(
     }
 
 
+def _finding_trust_class(
+    store: GraphStore,
+    inputs_by_control: Mapping[str, list[str]],
+    kind_by_id: Mapping[str, str],
+    finding: Mapping[str, Any],
+) -> str:
+    """Trust label from the per-attribute provenance of the control's INPUTS,
+    weakest class wins — NOT the asset's primary ``source`` block.
+
+    ``finding.source`` is the source of the asset's latest contribution, which
+    can be ``attested`` even when the attribute that decided the result (e.g.
+    ``owner`` for INV-001) was merged from a ``declared`` collector. The label
+    is only ``attested`` when every decisive input attribute of the subject has
+    attested provenance; any declared input, or no provable provenance, yields
+    ``declared`` (audit 0.1.5). Cross-asset inputs (a neighbour's attribute)
+    are bounded out: only the subject's own attributes are assessed here."""
+    subject_id = str(finding["subject_id"])
+    subject_kind = kind_by_id.get(subject_id)
+    inputs = inputs_by_control.get(str(finding["control_id"]), [])
+    provenance = {row.attr: row.trust_class for row in store.provenance_for(subject_id)}
+    classes: list[str] = []
+    for spec in inputs:
+        kind, _, attr = spec.partition(".")
+        if not attr or (subject_kind and kind != subject_kind):
+            continue
+        trust = provenance.get(attr)
+        if trust:
+            classes.append(trust)
+    if not classes:
+        return "declared"  # no provable attested input → never claim attested
+    return "attested" if all(trust == "attested" for trust in classes) else "declared"
+
+
 def build_report(
-    store: GraphStore, config: Mapping[str, Any], *, profile: str
+    store: GraphStore,
+    config: Mapping[str, Any],
+    *,
+    profile: str,
+    controls: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the (unredacted) report model from the store and the config."""
+    """Assemble the (unredacted) report model from the store and the config.
+
+    When ``controls`` is supplied, each finding's ``trust_class`` is recomputed
+    from the per-attribute provenance of the control's inputs (audit 0.1.5);
+    without it the display falls back to the asset source block."""
     scan_id = store.get_meta(META_SCAN_ID)
     scan_time = store.get_meta(META_SCAN_TIME)
     graph_hash = store.get_meta(GRAPH_HASH_META)
@@ -179,6 +221,18 @@ def build_report(
         }
         for row in store.list_findings()
     ]
+    # Trust label from the decisive inputs' provenance, not the asset source.
+    inputs_by_control: dict[str, list[str]] = {}
+    for control in controls or []:
+        cid = control.get("id")
+        inp = control.get("inputs")
+        if isinstance(cid, str) and isinstance(inp, list):
+            inputs_by_control[cid] = [str(item) for item in inp]
+    kind_by_id = {row.id: row.kind for row in store.list_asset_rows()}
+    for finding in findings:
+        finding["trust_class"] = _finding_trust_class(
+            store, inputs_by_control, kind_by_id, finding
+        )
     report_config = config.get("report")
     report_block = report_config if isinstance(report_config, Mapping) else {}
     classification = str(report_block.get("classification", DEFAULT_CLASSIFICATION))
@@ -195,6 +249,7 @@ def build_report(
             "scan_id": scan_id,
             "graph_hash": graph_hash,
             "policy_pack_version": policy_pack_version,
+            "policy_pack_hash": store.get_meta(META_POLICY_PACK_HASH) or "",
             "retention": active_retention(config),
             "disclaimer": VERIFY_DISCLAIMER,
             "synthetic_data": synthetic,

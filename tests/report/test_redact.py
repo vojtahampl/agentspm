@@ -60,7 +60,7 @@ def test_structure_redaction_covers_person_keys_and_sweep() -> None:
     pseudo = Pseudonymizer(b"k" * 32)
     structure: dict[str, Any] = {
         "owner": "alice.admin@example.com",
-        "team_owner": {"owner": "team-claims"},  # role name, not personal data
+        "team": "team-claims",  # role name under a NON-identity key: stays readable
         "known_absent": {"owner": ""},
         "committer": "Synthetic Dev <dev@example.org>",
         "x-ms-entra": {
@@ -82,8 +82,8 @@ def test_structure_redaction_covers_person_keys_and_sweep() -> None:
     # Sweep: the e-mail inside free text is aliased, the rest stays readable.
     assert redacted["free_text"].startswith("contact user-")
     assert redacted["free_text"].endswith(" about this agent")
-    # Team/role owner names and the known-absent "" survive unchanged.
-    assert redacted["team_owner"]["owner"] == "team-claims"
+    # Non-identity-key role names and the known-absent "" survive unchanged.
+    assert redacted["team"] == "team-claims"
     assert redacted["known_absent"]["owner"] == ""
     assert redacted["count"] == 3
     # Every alias is recoverable from the mapping (evidence store only).
@@ -94,6 +94,61 @@ def test_structure_redaction_covers_person_keys_and_sweep() -> None:
         SYNTHETIC_OBJECT_ID,
         "Synthetic Dev <dev@example.org>",
     }
+
+
+def test_netbios_and_bare_names_under_identity_keys_are_pseudonymized() -> None:
+    """Finding #11: non-e-mail-shaped identifiers must not survive redaction.
+
+    ``CONTOSO\\jnovak`` (down-level logon) and a bare name under an identity
+    key carry no ``@``, so the e-mail-only redaction left them readable. They
+    must now be pseudonymized — structurally (identity keys) and via the
+    free-text sweep (DOMAIN\\user anywhere) — while "" stays untouched.
+    """
+    pseudo = Pseudonymizer(b"k" * 32)
+    structure: dict[str, Any] = {
+        "owner": "CONTOSO\\jnovak",  # domain\\user under an identity key
+        "upn": "Jan Novak",  # bare personal name, not e-mail-shaped
+        "mail": "",  # known-absent stays ""
+        "x-ms-entra": {"owners": [{"id": "DOMAIN\\svc-bot"}]},
+        "free_text": "escalate to CONTOSO\\jnovak before 9am",
+        "note": "owned by the triage rota",  # plain text stays readable
+    }
+    redacted = redact_structure(structure, pseudo)
+    dumped = json.dumps(redacted)
+
+    assert "jnovak" not in dumped
+    assert "svc-bot" not in dumped
+    assert "Jan Novak" not in dumped
+    assert redacted["owner"].startswith("user-")
+    assert redacted["upn"].startswith("user-")
+    assert redacted["x-ms-entra"]["owners"][0]["id"].startswith("user-")
+    # Free-text sweep aliases the logon but leaves surrounding words readable.
+    assert "CONTOSO\\jnovak" not in redacted["free_text"]
+    assert redacted["free_text"].startswith("escalate to user-")
+    assert redacted["free_text"].endswith(" before 9am")
+    # The same value yields the same alias (HMAC determinism / linkability).
+    assert redacted["owner"] == redacted["free_text"].split()[2]
+    # "" and non-identifier free text are untouched.
+    assert redacted["mail"] == ""
+    assert redacted["note"] == "owned by the triage rota"
+    # The final gate still passes over the rendered (alias-only) output.
+    assert_no_personal_identifiers(dumped)
+    # Every aliased identifier is recoverable from the evidence-store mapping.
+    assert set(pseudo.mapping.values()) >= {
+        "CONTOSO\\jnovak",
+        "Jan Novak",
+        "DOMAIN\\svc-bot",
+    }
+
+
+def test_log_processor_scrubs_netbios_logon() -> None:
+    """Finding #11 (INV-03): a DOMAIN\\user logon never reaches a log line."""
+    scrubbed = redact_processor(
+        None, "warning", {"event": "login failed for CONTOSO\\jnovak"}
+    )
+    assert "CONTOSO\\jnovak" not in str(scrubbed["event"])
+    assert "jnovak" not in str(scrubbed["event"])
+    assert "[redacted:identity]" in str(scrubbed["event"])
 
 
 def test_mapping_file_written_merged_and_0600(tmp_path: Path) -> None:
@@ -157,3 +212,17 @@ def test_log_processor_scrubs_token_assignments() -> None:
     scrubbed = redact_processor(None, "info", {"event": f"posting {seeded} now"})
     assert "s3cr3tvalue123" not in str(scrubbed["event"])
     assert "[redacted:secret]" in str(scrubbed["event"])
+
+
+def test_created_by_id_is_pseudonymized() -> None:
+    """Audit A11: the Power Platform `created_by_id` (systemuser GUID of the
+    person who created a discovered agent) is a personal identifier."""
+    from agentspm.report.redact import Pseudonymizer, redact_structure
+
+    pseudo = Pseudonymizer(b"k" * 32)
+    out = redact_structure(
+        {"x-discovery": {"created_by_id": "11111111-1111-4111-8111-111111111111"}},
+        pseudo,
+    )
+    assert out["x-discovery"]["created_by_id"] != "11111111-1111-4111-8111-111111111111"
+    assert out["x-discovery"]["created_by_id"].startswith("user-")

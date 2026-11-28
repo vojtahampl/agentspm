@@ -20,6 +20,7 @@ Checks (per the dev plan + the B8 brief):
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -40,8 +41,26 @@ from agentspm.report import resolve_evidence_store
 ENV_AGE_PATH = "AGENTSPM_AGE_PATH"
 DEFAULT_AGE_PATH = "/usr/bin/age"
 
+#: Where the graph database path is declared (same keys the CLI resolves from;
+#: the bare ``agentspm.sqlite`` working-directory default is deliberately not
+#: treated as a deployment target worth a permission check).
+ENV_DB_PATH = "AGENTSPM_DB"
+CONFIG_DB_KEY = "database"
+
 MIN_AGE_RECIPIENTS = 2
 _EXPIRY_WARN_DAYS = 30
+
+#: ``user:password@`` userinfo in a proxy URL — with or without a scheme. The
+#: password is replaced with ``***`` before any proxy URL is printed (audit #10).
+_PROXY_CREDENTIALS = re.compile(
+    r"(?P<scheme>(?:[a-zA-Z][a-zA-Z0-9+.\-]*://)?)(?P<user>[^/:@\s]+):[^/@\s]+@"
+)
+
+
+def _mask_proxy_credentials(url: str) -> str:
+    """Redact the password in a ``user:password@host`` proxy URL."""
+    return _PROXY_CREDENTIALS.sub(r"\g<scheme>\g<user>:***@", url)
+
 
 CheckStatus = Literal["ok", "warn", "fail"]
 
@@ -210,6 +229,57 @@ def _check_permissions(
     return results
 
 
+def _resolve_graph_db(
+    config: Mapping[str, Any], env: Mapping[str, str]
+) -> Path | None:
+    """The configured graph database path, or ``None`` when none is declared.
+
+    Only an explicitly configured database (``AGENTSPM_DB`` or ``database:``) is
+    a real deployment target; the unconfigured ``agentspm.sqlite`` default is a
+    throwaway in the working directory and is left unchecked.
+    """
+    db_env = env.get(ENV_DB_PATH)
+    if db_env:
+        return Path(db_env)
+    configured = config.get(CONFIG_DB_KEY)
+    if isinstance(configured, str) and configured:
+        return Path(configured)
+    return None
+
+
+def _check_graph_db(
+    config: Mapping[str, Any], env: Mapping[str, str]
+) -> list[CheckResult]:
+    db_path = _resolve_graph_db(config, env)
+    if db_path is None:
+        return []
+    if not db_path.is_file():
+        return [
+            CheckResult(
+                "graph database",
+                "ok",
+                f"{db_path} does not exist yet (created 0600 on the first scan)",
+            )
+        ]
+    mode = _mode_of(db_path)
+    if mode & 0o077:
+        # The graph DB carries the full asset graph (personal data); unlike the
+        # evidence-store warning this is a FAIL — a world/group-readable copy of
+        # the graph is a disclosure, not a hardening nicety (audit #5).
+        return [
+            CheckResult(
+                "graph database permissions",
+                "fail",
+                f"{db_path} has mode {mode:04o}; the graph database holds the "
+                "full asset graph (personal data) and must be 0600 — group/other "
+                "must not read it (chmod 600)",
+            )
+        ]
+    return [
+        CheckResult("graph database permissions", "ok", f"{db_path} ({mode:04o})")
+    ]
+
+
 def _check_age(config: Mapping[str, Any], env: Mapping[str, str]) -> list[CheckResult]:
     results: list[CheckResult] = []
     age_path = resolve_age_path(env)
@@ -338,11 +408,13 @@ def _check_proxy_ca(env: Mapping[str, str]) -> list[CheckResult]:
     if proxy and not proxy.startswith(("http://", "https://")):
         results.append(
             CheckResult(
-                "proxy", "warn", f"proxy URL {proxy!r} has no http(s) scheme"
+                "proxy",
+                "warn",
+                f"proxy URL {_mask_proxy_credentials(proxy)!r} has no http(s) scheme",
             )
         )
     elif proxy:
-        results.append(CheckResult("proxy", "ok", proxy))
+        results.append(CheckResult("proxy", "ok", _mask_proxy_credentials(proxy)))
     if not results:
         results.append(CheckResult("proxy/ca", "ok", "no proxy or CA override set"))
     return results
@@ -367,6 +439,7 @@ def run_doctor(
             config, environment, config_path, config_is_example=config_is_example
         )
     )
+    results.extend(_check_graph_db(config, environment))
     results.extend(_check_age(config, environment))
     results.extend(_check_credentials(config, reference_now))
     results.extend(_check_graph_scope(config))

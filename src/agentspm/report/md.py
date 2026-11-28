@@ -60,7 +60,11 @@ def _findings_table(findings: list[dict[str, Any]], titles: dict[str, str]) -> l
         "|---|---|---|---|---|---|",
     ]
     for finding in findings:
-        trust = str(finding["source"].get("trust_class", "declared"))
+        # Computed from the decisive inputs' provenance (audit 0.1.5); the
+        # asset source block is only a fallback for callers without controls.
+        trust = str(
+            finding.get("trust_class") or finding["source"].get("trust_class", "declared")
+        )
         lines.append(
             "| {control} | {title} | {severity} | {subject} | {trust} | {evidence} |".format(
                 control=md_escape(finding["control_id"]),
@@ -101,6 +105,7 @@ def render_md(report: dict[str, Any], controls: list[dict[str, Any]] | None = No
         f"| Scan id | {md_escape(header['scan_id'])} |",
         f"| Graph hash (canonical) | {md_escape(header['graph_hash'])} |",
         f"| Policy pack version | {md_escape(header['policy_pack_version'])} |",
+        f"| Policy pack hash (content) | {md_escape(header.get('policy_pack_hash') or 'n/a')} |",
         (
             f"| Active retention | raw {retention['raw_days']} days / "
             f"redacted {retention['redacted_days']} days |"

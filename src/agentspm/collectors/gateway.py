@@ -179,6 +179,18 @@ class GatewayCollector:
             rng=rng,
         )
         self._validator = validator if validator is not None else DocumentValidator()
+        #: Pravda, kdyz base_url je http:// na NE-loopback host — bearer token
+        #: by pak sel po drate nesifrovane. Loopback (demo, SSH tunel) je OK.
+        self._insecure_base_url = _is_insecure_base_url(settings.base_url)
+        if self._insecure_base_url:
+            log.warning(
+                "gateway_insecure_transport",
+                detail=(
+                    "base_url is http:// on a non-loopback host — the bearer "
+                    "token travels unencrypted; use https:// (audit 0.1.5)"
+                ),
+                base_url=settings.base_url,
+            )
         #: Pravda, kdyz feed jede na statickem tokenu misto OIDC. Propise se do
         #: CollectResult.warnings (ne jen do logu), aby nizsi trida autentizace
         #: byla videt i v predavanych artefaktech (freshness/report).
@@ -282,6 +294,22 @@ class GatewayCollector:
             log.warning("gateway_events_rejected", reason=warning)
             return self._EventFetch(warning=warning, epoch=epoch, truncated=truncated)
         if not events:
+            # An empty batch while we hold a chain tail is tail truncation, not
+            # "nothing new": the one-second `since` overlap always re-serves at
+            # least the last accepted event, so an honest gateway at the same
+            # epoch can never return empty here. A legitimate rebuild shows up
+            # as an epoch change (handled by the caller's re-anchor), not as an
+            # empty batch — so this fires only on a vanished tail (audit 0.1.5).
+            if stored_tail:
+                warning = (
+                    "empty event batch while holding a chain tail: the last "
+                    "accepted record no longer appears in the stream (tail "
+                    "truncation); batch rejected"
+                )
+                log.warning("gateway_events_rejected", reason=warning)
+                return self._EventFetch(
+                    warning=warning, epoch=epoch, truncated=truncated
+                )
             return self._EventFetch(epoch=epoch, truncated=truncated)
         if stored_tail and detect_tail_truncation(events, stored_tail):
             warning = (
@@ -340,6 +368,11 @@ class GatewayCollector:
                 collector=self.name, complete=False, reason=reason, state=previous
             )
 
+        if self._insecure_base_url:
+            warnings.append(
+                "posture feed read over http:// on a non-loopback host — the "
+                "bearer token travels unencrypted; use https://"
+            )
         if self._static_token_in_use:
             warnings.append(
                 "posture feed read with a static token, not OIDC client "
@@ -431,6 +464,20 @@ class GatewayCollector:
             dropped=self._validator.dropped_by_collector.get(self.name, 0),
             warnings=tuple(warnings) + dedupe_warnings,
         )
+
+
+def _is_insecure_base_url(base_url: str) -> bool:
+    """True for http:// on a non-loopback host (bearer token in cleartext).
+
+    Loopback (127.0.0.0/8, ::1, localhost) is fine — demos and SSH-tunnelled
+    gateways ride plaintext locally without touching the wire (audit 0.1.5)."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(base_url)
+    if parsed.scheme != "http":
+        return False
+    host = (parsed.hostname or "").lower()
+    return host not in {"localhost", "::1"} and not host.startswith("127.")
 
 
 def _with_overlap(since: str) -> str:

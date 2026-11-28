@@ -19,6 +19,7 @@ before it runs. Policies are evaluated with the pack's ``capabilities.json``
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -36,6 +37,7 @@ from agentspm.canonical import canonical_json, sha256_hex
 from agentspm.graph.store import FindingRow, GraphStore
 from agentspm.report import (
     META_FINDINGS_DROPPED,
+    META_POLICY_PACK_HASH,
     META_POLICY_PACK_VERSION,
     META_SCAN_ID,
     META_SCAN_TIME,
@@ -118,7 +120,14 @@ def verify_opa_binary(
 def find_policies_dir(
     config: Mapping[str, Any], env: Mapping[str, str] | None = None
 ) -> Path:
-    """Policy pack directory: env, config, cwd checkout, repo, packaged copy."""
+    """Policy pack directory: explicit env/config, then the packaged copy, then
+    a repo checkout.
+
+    A bare ``./policies/v0.1`` in the current working directory is deliberately
+    NOT a candidate: it would let a hostile working directory silently swap the
+    pack (e.g. drop controls) while the report still shows the same version
+    string. Non-standard locations must be named explicitly via
+    ``AGENTSPM_POLICIES_DIR`` or ``policies_dir`` (audit 0.1.5)."""
     environment = env if env is not None else os.environ
     candidates: list[Path] = []
     if environment.get(ENV_POLICIES_DIR):
@@ -126,10 +135,10 @@ def find_policies_dir(
     configured = config.get("policies_dir")
     if isinstance(configured, str) and configured:
         candidates.append(Path(configured))
-    candidates.append(Path("policies") / "v0.1")
-    candidates.append(Path(__file__).resolve().parents[2] / "policies" / "v0.1")
-    # Packaged copy inside the wheel (pip-only installs, no checkout):
+    # Packaged copy inside the wheel is the default for installed use...
     candidates.append(Path(__file__).resolve().parent / "policies" / "v0.1")
+    # ...and the repo checkout covers running from source (no packaged copy).
+    candidates.append(Path(__file__).resolve().parents[2] / "policies" / "v0.1")
     for candidate in candidates:
         if (candidate / "rego").is_dir():
             return candidate
@@ -148,6 +157,27 @@ def policy_pack_version(policies_dir: Path) -> str:
     if not isinstance(version, str) or not version:
         raise EvaluateError(f"policy_pack_version missing in {controls_path}")
     return version
+
+
+def policy_pack_hash(policies_dir: Path) -> str:
+    """Content hash of the whole pack — the integrity witness a version string
+    is not.
+
+    Covers every ``rego/*.rego`` file plus ``controls.yaml`` and
+    ``capabilities.json``, each as ``<relative-path>\\0<bytes>`` concatenated in
+    sorted path order. A swapped pack (e.g. three controls dropped) keeps the
+    same ``policy_pack_version`` but changes this hash, so the report header
+    makes the swap visible (audit 0.1.5)."""
+    members: list[Path] = sorted((policies_dir / "rego").glob("*.rego"))
+    for name in ("controls.yaml", "capabilities.json"):
+        member = policies_dir / name
+        if member.is_file():
+            members.append(member)
+    digest = hashlib.sha256()
+    for member in sorted(members, key=lambda p: p.relative_to(policies_dir).as_posix()):
+        rel = member.relative_to(policies_dir).as_posix().encode("utf-8")
+        digest.update(rel + b"\0" + member.read_bytes() + b"\0")
+    return digest.hexdigest()
 
 
 def _export_data(store: GraphStore, config: Mapping[str, Any], version: str) -> dict[str, Any]:
@@ -183,6 +213,7 @@ def run_evaluate(
     if not capabilities.is_file():
         raise EvaluateError(f"capabilities.json not found at {capabilities}")
     version = policy_pack_version(policies_dir)
+    pack_hash = policy_pack_hash(policies_dir)
     data_doc = _export_data(store, config, version)
 
     with tempfile.NamedTemporaryFile(
@@ -260,6 +291,7 @@ def run_evaluate(
     rows.sort(key=lambda row: row.id)
     store.replace_findings(rows)
     store.set_meta(META_POLICY_PACK_VERSION, version)
+    store.set_meta(META_POLICY_PACK_HASH, pack_hash)
     store.set_meta(META_FINDINGS_DROPPED, str(validator.dropped_total))
     log.info(
         "evaluate_complete",

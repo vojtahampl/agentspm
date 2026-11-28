@@ -49,6 +49,9 @@ class MockGatewaySettings:
     chain_epoch: str = "2.0"
     #: Emit X-Posture-Events-Truncated: true (server window exceeded).
     events_truncated: bool = False
+    #: Serve an EMPTY events batch regardless of `since` (simulates a gateway
+    #: that dropped the tail of its chain — truncation hidden as "nothing new").
+    events_empty: bool = False
     documents: list[dict[str, Any]] = field(default_factory=fixtures.inventory_documents)
     events: list[dict[str, Any]] = field(
         default_factory=lambda: fixtures.build_event_chain(fixtures.event_bodies())
@@ -154,7 +157,7 @@ def create_app(
         _claims: dict[str, Any] = Depends(require_posture_reader),
     ) -> PlainTextResponse:
         marker = since.strftime("%Y-%m-%dT%H:%M:%SZ")
-        served = [
+        served = [] if cfg.events_empty else [
             dict(event) for event in cfg.events if str(event["time"]) > marker
         ]
         if cfg.tamper_mode == "null_hash" and len(served) > 1:

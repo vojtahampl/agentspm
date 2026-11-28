@@ -101,7 +101,10 @@ def test_quickstart_scan_evaluate_report_within_limit(
         coverage["unknown"]
     )
     assert coverage["unknown"] > 0  # the fixtures include unknown branches
-    assert coverage["fail"] == 0  # and unknown is never scored as fail (INV-02)
+    # The demo catches a real governance gap: the owner-less prod agent fails
+    # INV-001 (audit 0.1.5 #14). Unknown stays separate from fail (INV-02).
+    assert coverage["fail"] >= 1
+    assert coverage["pass"] > 0
     assert "dropped_documents" in coverage
 
     # -- SARIF: 2.1.0 document over the policy pack rules ------------------------
@@ -145,4 +148,4 @@ def test_second_scan_hits_etag_and_keeps_snapshot(
     _invoke(["scan", "--collector", "mock-gateway"], pipeline_env)
     result = _invoke(["scan", "--collector", "mock-gateway"], pipeline_env)
     assert "unchanged" in result.output
-    assert "9 assets in graph" in result.output
+    assert "10 assets in graph" in result.output

@@ -3,4 +3,4 @@
 Posture, not enforcement: finds, documents, and maps — never enforces.
 """
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"

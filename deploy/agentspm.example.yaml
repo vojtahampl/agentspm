@@ -105,7 +105,13 @@ collectors:
 evidence_store: ${AGENTSPM_EVIDENCE_STORE}
 
 # SQLite graph database written by `agentspm scan` (CLI --db / AGENTSPM_DB win).
-database: agentspm.sqlite
+# It holds the FULL asset graph — personal data — so it must NOT sit in a
+# world-readable working directory. Keep it INSIDE the evidence store (0700)
+# and pass the absolute path via AGENTSPM_DB, e.g.
+#   AGENTSPM_DB="$AGENTSPM_EVIDENCE_STORE/graph.sqlite"
+# agentspm creates the file 0600; `agentspm doctor` FAILS if the database is
+# group/other-readable.
+database: ${AGENTSPM_DB}
 
 opa:
   # Binary resolution order: AGENTSPM_OPA_PATH, this key, PATH lookup.

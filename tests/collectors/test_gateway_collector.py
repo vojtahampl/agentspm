@@ -99,13 +99,13 @@ def test_inventory_pagination_events_chain_and_state(keyset: MockKeySet) -> None
     collector, transport = _collector(keyset)
     result = collector.collect(None)
     assert result.complete and not result.unchanged
-    assert len(result.documents) == 9  # all fixtures, walked over 3-item pages
+    assert len(result.documents) == 10  # all fixtures, walked over 3-item pages
     inventory_calls = [
         request
         for request in transport.requests
         if request.url.path == "/posture/inventory"
     ]
-    assert len(inventory_calls) == 3  # cursor pagination actually happened
+    assert len(inventory_calls) == 4  # 10 docs over 3-item pages → 4 requests
     # events: full chain verified from the genesis constant
     assert len(result.events) == 4
     assert result.state is not None
@@ -433,3 +433,53 @@ def test_pre_0_2_0_state_without_epoch_re_anchors_against_epoched_gateway(
     assert any("epoch changed" in w for w in result.warnings)
     assert result.state is not None
     assert result.state[STATE_CHAIN_EPOCH] == "newinst.2.0"
+
+
+def test_empty_batch_while_holding_tail_is_truncation(keyset: MockKeySet) -> None:
+    """Audit 0.1.5 #2: an empty events batch while we hold a chain tail (same
+    epoch) is tail truncation, not 'nothing new'. The one-second since overlap
+    means an honest gateway always re-serves the tail; empty = it vanished."""
+    healthy, _ = _collector(keyset)
+    first = healthy.collect(None)
+    assert first.state is not None and first.state[STATE_EVENTS_TAIL]
+
+    # Same epoch ("2.0" default), but the gateway now serves an empty batch.
+    starved, _ = _collector(
+        keyset,
+        settings=MockGatewaySettings(base_iat=FIXED_IAT, events_empty=True),
+    )
+    result = starved.collect(dict(first.state))
+    assert result.events == ()
+    assert any("truncation" in w for w in result.warnings)
+
+
+def test_empty_batch_on_first_contact_is_not_truncation(keyset: MockKeySet) -> None:
+    """No stored tail yet → an empty batch is genuinely 'nothing', not tamper."""
+    collector, _ = _collector(
+        keyset, settings=MockGatewaySettings(base_iat=FIXED_IAT, events_empty=True)
+    )
+    result = collector.collect(None)
+    assert result.events == ()
+    assert not any("truncation" in w for w in result.warnings)
+
+
+def test_insecure_http_base_url_is_flagged() -> None:
+    """Audit 0.1.5 #9: http:// on a non-loopback host → bearer token in clear."""
+    from agentspm.collectors.gateway import _is_insecure_base_url
+    assert _is_insecure_base_url("http://gateway.example.com") is True
+    assert _is_insecure_base_url("https://gateway.example.com") is False
+    assert _is_insecure_base_url("http://127.0.0.1:8000") is False  # loopback OK
+    assert _is_insecure_base_url("http://localhost:8000") is False
+
+
+def test_insecure_http_reaches_collect_warnings() -> None:
+    settings = GatewaySettings(
+        base_url="http://gw.corp.example", page_limit=3, static_token=STATIC_TOKEN_FIXTURE
+    )
+    collector = GatewayCollector(
+        settings,
+        http_settings=HttpSettings(timeout_seconds=5.0, max_attempts=1),
+        token_provider=lambda: "t",
+        sleep=lambda s: None,
+    )
+    assert collector._insecure_base_url is True

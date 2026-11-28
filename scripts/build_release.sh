@@ -10,8 +10,8 @@
 # resolves to (uv.lock), not whatever happens to sit in a container image.
 #
 # Signing is NOT done here — the release workflow signs the artifacts with
-# the key-based cosign key from the environment-scoped CI secret
-# (.github/workflows/release.yml; key setup: docs/INTEGRATION.md section 5).
+# KEYLESS cosign (the job's OIDC token IS the signing identity; no key secret),
+# producing .sigstore.json bundles (.github/workflows/release.yml).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
