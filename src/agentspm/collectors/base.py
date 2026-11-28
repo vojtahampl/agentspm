@@ -391,6 +391,29 @@ def urn_name_segment(raw: str) -> str:
     return cleaned
 
 
+#: Hard cap on pagination follow-through (audit 2A10): a runaway or hostile
+#: nextLink chain must terminate rather than loop forever.
+MAX_PAGINATION_PAGES = 10_000
+
+
+def assert_same_origin(reference: str, candidate: str, *, collector: str) -> None:
+    """Refuse to follow a paginated ``nextLink`` to a different scheme+host than
+    the first request (audit 2A10). The next URL comes from the response body;
+    without this a tampered feed could redirect the bearer-token-bearing call to
+    a host of its choosing."""
+    from urllib.parse import urlparse
+
+    ref, cand = urlparse(reference), urlparse(candidate)
+    if (cand.scheme, (cand.hostname or "").lower()) != (
+        ref.scheme, (ref.hostname or "").lower()
+    ):
+        raise CollectorError(
+            f"collector {collector!r}: refusing to follow pagination to a different "
+            f"origin ({cand.scheme}://{cand.hostname}); nextLink must stay on "
+            f"{ref.scheme}://{ref.hostname}"
+        )
+
+
 def is_insecure_base_url(base_url: str) -> bool:
     """True for ``http://`` on a non-loopback host (credentials cross the wire).
 
@@ -438,6 +461,7 @@ class CollectorStats:
 
 
 __all__ = [
+    "MAX_PAGINATION_PAGES",
     "RETRY_STATUSES",
     "STATE_META_PREFIX",
     "CollectResult",
@@ -448,6 +472,7 @@ __all__ = [
     "CollectorStats",
     "HttpSettings",
     "SharedHttpClient",
+    "assert_same_origin",
     "collector_registry",
     "dedupe_documents",
     "expand_env",
