@@ -102,12 +102,12 @@ def derive(
     # current batch alone made shadow agents and the last_seen/uses_model/
     # routed_via edges vanish on the very next scan (and graph_hash flap). So
     # the raw facts are accumulated per agent in meta and projected here.
-    observed: dict[str, dict[str, Any]] = store.get_meta_json(EVENTS_OBSERVED_META) or {}
+    event_facts: dict[str, dict[str, Any]] = store.get_meta_json(EVENTS_OBSERVED_META) or {}
     for event in events:
         agent_id = event.get("agent_id")
         if not isinstance(agent_id, str) or not agent_id:
             continue
-        rec = observed.setdefault(agent_id, {})
+        rec = event_facts.setdefault(agent_id, {})
         rec["seen"] = True
         time = str(event.get("time", ""))
         # Z2: `agent_id` is a caller-declared header. Only an event the gateway
@@ -132,26 +132,26 @@ def derive(
             routing = rec.setdefault("routing", [])
             if enforcement_id not in routing:
                 routing.append(enforcement_id)
-    store.set_meta_json(EVENTS_OBSERVED_META, observed)
+    store.set_meta_json(EVENTS_OBSERVED_META, event_facts)
 
     # Project the accumulated observations against the CURRENT inventory. Shadow
     # = ever seen in events but absent from the inventory; it clears by itself
     # once the agent is registered (appears in `known`). The model/enforcement
     # kind checks run here (projection time) against the current graph.
     shadow: set[str] = {
-        aid for aid, rec in observed.items() if rec.get("seen") and aid not in known
+        aid for aid, rec in event_facts.items() if rec.get("seen") and aid not in known
     }
     unattested: set[str] = {
-        aid for aid, rec in observed.items() if aid in known and rec.get("unattested")
+        aid for aid, rec in event_facts.items() if aid in known and rec.get("unattested")
     }
     last_seen: dict[str, str] = {
         aid: str(rec["last_seen"])
-        for aid, rec in observed.items()
+        for aid, rec in event_facts.items()
         if aid in known and rec.get("last_seen")
     }
     observed_models: dict[str, dict[str, str]] = {}
     observed_routing: dict[str, set[str]] = {}
-    for aid, rec in observed.items():
+    for aid, rec in event_facts.items():
         if aid not in known:
             continue
         models = {
