@@ -50,6 +50,7 @@ from agentspm.collectors.base import (
     dedupe_documents,
     register_collector,
     require_str,
+    secret_env_name,
     urn_name_segment,
     warn_insecure_base_urls,
 )
@@ -137,8 +138,9 @@ class PowerPlatformSettings:
     def from_config(
         cls, config: Mapping[str, Any], env: Mapping[str, str]
     ) -> PowerPlatformSettings:
-        secret_env = str(
-            config.get("client_secret_env") or "AGENTSPM_POWERPLATFORM_CLIENT_SECRET"
+        secret_env = secret_env_name(
+            config, "client_secret_env", "AGENTSPM_POWERPLATFORM_CLIENT_SECRET",
+            collector=COLLECTOR_NAME,
         )
         raw_environments = config.get("environments") or []
         if not isinstance(raw_environments, list):

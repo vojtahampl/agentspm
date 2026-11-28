@@ -88,8 +88,9 @@ ENV_CONFIG = "AGENTSPM_CONFIG"
 ENV_DB = "AGENTSPM_DB"
 
 DEFAULT_DB = "agentspm.sqlite"
-_CONFIG_FALLBACKS = ("agentspm.yaml", "deploy/agentspm.example.yaml")
-#: The fallback that ships in the repo and is never a production config.
+#: The example config that ships in the repo and is never a production config.
+#: It must be named explicitly (`--config deploy/agentspm.example.yaml`); it is
+#: no longer auto-discovered from the working directory (audit 2A1).
 _EXAMPLE_CONFIG = "deploy/agentspm.example.yaml"
 
 EXIT_ERROR = 1
@@ -109,7 +110,8 @@ ConfigOption = Annotated[
     typer.Option(
         "--config",
         envvar=ENV_CONFIG,
-        help="Deployment YAML (default: ./agentspm.yaml, then the example config).",
+        help="Deployment YAML. Required to configure collectors/OPA; no implicit "
+        "./agentspm.yaml is read (audit 2A1). Omit to run with defaults.",
     ),
 ]
 DbOption = Annotated[
@@ -124,22 +126,24 @@ def _fail(message: str, exit_code: int = EXIT_ERROR) -> typer.Exit:
 
 
 def _load_cli_config(config_opt: Path | None) -> tuple[dict[str, Any], Path | None]:
-    """Resolve and load the deployment config; a missing default is fine."""
-    path: Path | None
-    if config_opt is not None:
-        if not config_opt.is_file():
-            raise _fail(f"config file not found: {config_opt}", EXIT_CONFIG)
-        path = config_opt
-    else:
-        path = next(
-            (Path(c) for c in _CONFIG_FALLBACKS if Path(c).is_file()), None
-        )
-    if path is None:
+    """Load the deployment config from --config / AGENTSPM_CONFIG only.
+
+    There is deliberately NO implicit ``./agentspm.yaml`` discovery (audit 2A1).
+    agentspm frequently runs in CI over an untrusted checkout; an
+    attacker-planted ``agentspm.yaml`` in the working directory could otherwise
+    redirect which OPA binary ``evaluate`` runs (and the sha256 it is "pinned"
+    against), or exfiltrate a chosen environment secret through a collector's
+    ``token_env``. The config must be named explicitly; a missing one is fine —
+    the run proceeds with built-in defaults.
+    """
+    if config_opt is None:
         return {}, None
+    if not config_opt.is_file():
+        raise _fail(f"config file not found: {config_opt}", EXIT_CONFIG)
     try:
-        return load_config(path), path
+        return load_config(config_opt), config_opt
     except (CollectorConfigError, OSError, ValueError) as exc:
-        raise _fail(f"cannot load config {path}: {exc}", EXIT_CONFIG) from exc
+        raise _fail(f"cannot load config {config_opt}: {exc}", EXIT_CONFIG) from exc
 
 
 def _db_path(db_opt: Path | None, config: Mapping[str, Any]) -> Path:
@@ -619,7 +623,9 @@ def purge(
 def doctor(config: ConfigOption = None) -> None:
     """Preflight checks: OPA pin, capabilities, permissions, age, credentials."""
     cfg, config_path = _load_cli_config(config)
-    is_example = config is None and config_path is not None and (
+    # The shipped example is now named explicitly (no auto-discovery), but it is
+    # still the shipped example — skip the 0600 permission warning on it.
+    is_example = config_path is not None and (
         config_path.as_posix() == _EXAMPLE_CONFIG
     )
     results = run_doctor(cfg, config_path=config_path, config_is_example=is_example)

@@ -47,6 +47,7 @@ from agentspm.collectors.base import (
     is_insecure_base_url,
     register_collector,
     require_str,
+    secret_env_name,
 )
 from agentspm.gwverify import (
     EVENT_CHAIN_GENESIS,
@@ -101,9 +102,19 @@ class GatewaySettings:
     def from_config(
         cls, config: Mapping[str, Any], env: Mapping[str, str]
     ) -> GatewaySettings:
-        secret_env = str(
-            config.get("client_secret_env") or "AGENTSPM_GATEWAY_CLIENT_SECRET"
+        secret_env = secret_env_name(
+            config, "client_secret_env", "AGENTSPM_GATEWAY_CLIENT_SECRET",
+            collector=COLLECTOR_NAME,
         )
+        # token_env is optional (static bearer fallback); when set it must name
+        # an AGENTSPM_* variable (audit 2A1) so a config cannot steer the token
+        # read at an arbitrary env secret and ship it to base_url.
+        static_token = None
+        if config.get("token_env"):
+            token_env = secret_env_name(
+                config, "token_env", "", collector=COLLECTOR_NAME
+            )
+            static_token = env.get(token_env) or None
         return cls(
             base_url=require_str(config, "base_url", collector=COLLECTOR_NAME).rstrip("/"),
             client_id=str(config["client_id"]) if config.get("client_id") else None,
@@ -112,7 +123,7 @@ class GatewaySettings:
             scope=str(config.get("scope") or "posture-reader"),
             page_limit=int(config.get("page_limit", 100)),
             downgrade_to_declared=bool(config.get("downgrade_to_declared", False)),
-            static_token=env.get(str(config.get("token_env") or "")) or None,
+            static_token=static_token,
         )
 
 

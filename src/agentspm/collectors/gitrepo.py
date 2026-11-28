@@ -50,6 +50,7 @@ from agentspm.collectors.base import (
     dedupe_documents,
     register_collector,
     require_str,
+    secret_env_name,
     urn_name_segment,
 )
 from agentspm.models import AssetDocument
@@ -97,7 +98,9 @@ class GitRepoSettings:
             raise CollectorConfigError(
                 f"gitrepo: provider must be 'github' or 'gitlab', got {provider!r}"
             )
-        token_env = str(config.get("token_env") or "AGENTSPM_GITREPO_TOKEN")
+        token_env = secret_env_name(
+            config, "token_env", "AGENTSPM_GITREPO_TOKEN", collector=COLLECTOR_NAME
+        )
         repos_raw = config.get("repos") or []
         repos = tuple(str(repo) for repo in repos_raw if repo)
         if not repos:

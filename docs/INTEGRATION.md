@@ -90,8 +90,10 @@ Enable the collector in your copy of `deploy/agentspm.example.yaml`
 ### 1.6 Verify with doctor, then run manually
 
 ```sh
-uv run agentspm doctor          # OPA pin, age recipients, credential expiry, scopes
-uv run agentspm scan --collector entra
+# --config is required: agentspm no longer auto-discovers ./agentspm.yaml
+# (audit 2A1). Point it at your copy, or export AGENTSPM_CONFIG once.
+uv run agentspm doctor --config deploy/agentspm.example.yaml   # OPA pin, age recipients, credential expiry, scopes
+uv run agentspm scan --collector entra --config deploy/agentspm.example.yaml
 ```
 
 **Live runs are manual and stay off CI (SEC-D4):** no federated credential

@@ -165,6 +165,27 @@ def require_str(config: Mapping[str, Any], key: str, *, collector: str) -> str:
     return value
 
 
+def secret_env_name(
+    config: Mapping[str, Any], key: str, default: str, *, collector: str
+) -> str:
+    """Resolve the NAME of the environment variable a collector reads a secret
+    from, constrained to the ``AGENTSPM_*`` namespace (audit 2A1).
+
+    A collector must not be steerable — by a planted config — into reading an
+    arbitrary process environment variable (a cloud credential, another app's
+    secret) and sending its value to a configured endpoint. The default and any
+    override must name an ``AGENTSPM_*`` variable; anything else is refused.
+    """
+    name = str(config.get(key) or default)
+    if not name.startswith("AGENTSPM_"):
+        raise CollectorConfigError(
+            f"collector {collector!r}: {key!r} must name an AGENTSPM_* environment "
+            f"variable (got {name!r}); a collector only reads secrets from its own "
+            "namespace"
+        )
+    return name
+
+
 @dataclass(frozen=True)
 class HttpSettings:
     """Shared HTTP behavior; everything overridable from the environment."""
@@ -434,6 +455,7 @@ __all__ = [
     "load_config",
     "register_collector",
     "require_str",
+    "secret_env_name",
     "urn_name_segment",
     "warn_insecure_base_urls",
 ]

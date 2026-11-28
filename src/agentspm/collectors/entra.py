@@ -67,6 +67,7 @@ from agentspm.collectors.base import (
     dedupe_documents,
     register_collector,
     require_str,
+    secret_env_name,
     warn_insecure_base_urls,
 )
 from agentspm.models import AssetDocument
@@ -158,7 +159,10 @@ class EntraSettings:
     def from_config(
         cls, config: Mapping[str, Any], env: Mapping[str, str]
     ) -> EntraSettings:
-        secret_env = str(config.get("client_secret_env") or "AGENTSPM_CLIENT_SECRET")
+        secret_env = secret_env_name(
+            config, "client_secret_env", "AGENTSPM_CLIENT_SECRET",
+            collector=COLLECTOR_NAME,
+        )
         return cls(
             tenant_id=require_str(config, "tenant_id", collector=COLLECTOR_NAME),
             client_id=require_str(config, "client_id", collector=COLLECTOR_NAME),
