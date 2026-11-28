@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import pkgutil
+import subprocess
+import sys
 from collections.abc import Mapping
 from typing import Any
 
 import pytest
 
+import agentspm.collectors
 from agentspm.collectors import (
     STATE_META_PREFIX,
     build_enabled_collectors,
@@ -127,9 +131,41 @@ def test_state_is_persisted_and_handed_back(store: GraphStore) -> None:
     assert second.seen_state == [{"cursor": "c-1"}]
 
 
-def test_registry_knows_all_three_collectors() -> None:
+def test_registry_knows_every_shipped_collector() -> None:
     registry = collector_registry()
-    assert {"entra", "gitrepo", "gateway"} <= set(registry)
+    assert {
+        "entra",
+        "entra-agent-id",
+        "gateway",
+        "gitrepo",
+        "mock-gateway",
+        "power-platform",
+    } <= set(registry)
+
+
+def test_package_import_alone_registers_every_collector_module() -> None:
+    """Importing ``agentspm.collectors`` must populate the whole registry.
+
+    Runs in a fresh interpreter: inside pytest the registry is already
+    polluted by test modules importing collectors directly, which is exactly
+    how a missing registration import in ``__init__`` stays invisible
+    (power-platform regression, 2026-11-28). Collector modules follow the
+    ``module_name`` -> ``module-name`` naming convention.
+    """
+    modules = [
+        module.name
+        for module in pkgutil.iter_modules(agentspm.collectors.__path__)
+        if module.name != "base"
+    ]
+    expected = sorted(name.replace("_", "-") for name in modules)
+    script = (
+        "from agentspm.collectors import collector_registry; "
+        "print('\\n'.join(sorted(collector_registry())))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.split() == expected
 
 
 def test_build_enabled_collectors_skips_unknown_and_disabled() -> None:

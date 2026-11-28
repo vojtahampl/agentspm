@@ -27,6 +27,7 @@ from agentspm.collectors import (  # noqa: F401  (registration)
     gateway,
     gitrepo,
     mock_gateway,
+    power_platform,
 )
 from agentspm.collectors.base import (
     STATE_META_PREFIX,
