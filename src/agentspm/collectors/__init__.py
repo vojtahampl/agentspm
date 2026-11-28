@@ -25,6 +25,7 @@ from agentspm.collectors import (  # noqa: F401  (registration)
     entra,
     entra_agent_id,
     gateway,
+    gcp_vertex,
     gitrepo,
     mock_gateway,
     power_platform,
