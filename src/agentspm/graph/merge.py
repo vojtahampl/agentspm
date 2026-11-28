@@ -105,12 +105,6 @@ def _parse_ts(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def _attested_only(kind: str, path: str) -> bool:
-    if path == "status":
-        return kind == "EnforcementPoint"
-    return path in ATTESTED_ONLY
-
-
 def _flatten(doc: dict[str, Any]) -> dict[str, Any]:
     """Attribute paths for the per-attribute merge (envelope keys excluded).
 
@@ -223,7 +217,7 @@ def _merge_edges(
         ]
         if not candidates:
             continue
-        winner = _pick_winner(candidates, attested_precedence=_attested_only(kind, path))
+        winner = _pick_winner(candidates, attested_precedence=True)
         if winner.value is not None:
             merged[edge_type] = winner.value
         record(path, winner)
@@ -315,8 +309,27 @@ def _merge_contributions(
             for candidate, flat in flattened
             if path in flat
         ]
-        winner = _pick_winner(candidates, attested_precedence=_attested_only(kind, path))
+        # Attested beats declared for EVERY attribute, not a fixed allowlist
+        # (audit 2A5): a declared manifest in any scanned repo must not be able
+        # to override an attested lifecycle/owner (or any attested value). It
+        # may still FILL an attribute no attested source set.
+        winner = _pick_winner(candidates, attested_precedence=True)
         _set_path(merged, path, winner.value)
+        # Surface a cross-collector collision on the same URN attribute (audit
+        # 2A5): two different collectors assert different non-null values. The
+        # attested winner now holds, but the conflict is worth seeing.
+        valued = [c for c in candidates if c.value is not None]
+        distinct_values = {json.dumps(c.value, sort_keys=True, default=str) for c in valued}
+        distinct_collectors = {c.collector for c in valued}
+        if len(distinct_values) > 1 and len(distinct_collectors) > 1:
+            log.warning(
+                "urn_attribute_conflict",
+                urn=asset_id,
+                attribute=path,
+                winner_collector=winner.collector,
+                winner_trust=winner.trust_class,
+                sources=sorted(distinct_collectors),
+            )
         result.provenance.append(
             ProvenanceRow(
                 asset_id=asset_id,

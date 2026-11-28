@@ -133,8 +133,15 @@ class _Provider:
                 headers["PRIVATE-TOKEN"] = settings.token
         self._headers = headers
 
-    def _get(self, url: str, *, params: Mapping[str, Any] | None = None) -> httpx.Response:
-        return self._http.get(url, headers=self._headers, params=params)
+    def _get(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        accept: str | None = None,
+    ) -> httpx.Response:
+        headers = self._headers if not accept else {**self._headers, "Accept": accept}
+        return self._http.get(url, headers=headers, params=params)
 
     def _json(self, url: str, *, params: Mapping[str, Any] | None = None) -> Any:
         response = self._get(url, params=params)
@@ -196,12 +203,25 @@ class _Provider:
     def raw(self, repo: str, ref: str, path: str) -> str | None:
         """Fetch one file's raw content; ``None`` when it exceeds the limit."""
         if self._settings.provider == "github":
+            # The raw media type makes the Contents API return the file bytes;
+            # without it GitHub returns a JSON envelope with base64 `content`
+            # (audit 2A4). The envelope is itself valid YAML, so parsing it as
+            # the manifest silently produces a nonsense asset — defend twice:
+            # ask for raw, and refuse a JSON response if a proxy ignored that.
             response = self._get(
                 f"{self._settings.base_url}/repos/{repo}/contents/{quote(path)}",
                 params={"ref": ref},
+                accept="application/vnd.github.raw+json",
             )
             if response.status_code != 200:
                 raise CollectorError(f"GET {repo}:{path}: {response.status_code}")
+            content_type = response.headers.get("content-type", "")
+            if content_type.split(";")[0].strip().endswith("json"):
+                raise CollectorError(
+                    f"GET {repo}:{path}: server returned the JSON Contents envelope, "
+                    f"not raw file content (content-type {content_type!r}); the raw "
+                    "media type was not honored, refusing to parse the envelope"
+                )
             body = response.text
         else:
             encoded_repo = quote(repo, safe="")
