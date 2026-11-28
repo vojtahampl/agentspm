@@ -138,13 +138,18 @@ jobs:
         with:
           fetch-depth: 0 # full history, otherwise the scan covers only the last commit
       - name: gitleaks — full history (P1)
-        # Pinned to a SHA, not a tag: a tag is a movable reference, and a project
-        # that pins OPA to a sha256 and signs its artefacts has no business
-        # treating a CI action more weakly. SHA = tag v2.3.9.
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
-        env:
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_SUMMARY: "true"
+        # Pinned gitleaks BINARY, not the gitleaks-action: the action demands a
+        # paid GITLEAKS_LICENSE on pull_request events (it passes on push but
+        # fails every PR), which would make a required gate unmeetable through
+        # the PR flow the release process mandates. The binary needs no license,
+        # scans the full fetched history in git mode, and matches the sister
+        # gateway repo. Pinned by version + sha256, the same rigor as the OPA pin.
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            -o /tmp/gitleaks.tgz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-banner
 
   image-scan:
     # P5 asks for "pip-audit/trivy with exit-code != 0". pip-audit in the
