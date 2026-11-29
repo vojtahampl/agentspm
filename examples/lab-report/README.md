@@ -12,7 +12,9 @@ or an agent label, and the files pass
 
 ## What the run measured
 
-Four agents were created by different routes and two were then published:
+Six agents were created across four routes (Copilot Studio, Copilot Studio with
+an M365 channel, Agent Builder, and a plain scripted app registration); two of
+the Copilot Studio agents were then published:
 
 | file | what it shows |
 |---|---|
