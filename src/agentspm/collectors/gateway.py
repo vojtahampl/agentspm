@@ -182,8 +182,10 @@ class GatewayCollector:
         token_provider: Callable[[], str] | None = None,
         sleep: Callable[[float], None] | None = None,
         rng: Callable[[], float] | None = None,
+        now: Callable[[], datetime] | None = None,
     ) -> None:
         self._settings = settings
+        self._now = now if now is not None else lambda: datetime.now(UTC)
         self._http = SharedHttpClient(
             http_settings if http_settings is not None else HttpSettings.from_env(),
             base_url=settings.base_url,
@@ -464,6 +466,11 @@ class GatewayCollector:
                 events=events,
                 state=new_state,
                 warnings=tuple(warnings),
+                # audit 2A3: the 304 re-attested the snapshot as current NOW —
+                # the runner refreshes collected_at so freshness doesn't rot.
+                verified_at=self._now()
+                .isoformat(timespec="seconds")
+                .replace("+00:00", "Z"),
             )
 
         validated: list[AssetDocument] = []

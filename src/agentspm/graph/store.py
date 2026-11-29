@@ -261,6 +261,36 @@ class GraphStore:
                 session.add(row)
             session.commit()
 
+    def touch_collector_contributions(self, collector: str, collected_at: str) -> int:
+        """Refresh ``collected_at`` on this collector's contributions (audit 2A3).
+
+        Used when a collect came back *unchanged* (e.g. inventory ETag/304):
+        the source re-attested its snapshot as current, so its freshness is
+        ``collected_at`` = now-of-verification, not the time of the last full
+        fetch. Updates both the row column and the embedded document's
+        ``source.collected_at`` (the merge reads the document). Returns the
+        number of touched rows; callers re-merge afterwards so the refreshed
+        timestamps propagate to assets and provenance.
+        """
+        with self.session() as session:
+            rows = list(
+                session.exec(
+                    select(ContributionRow).where(
+                        ContributionRow.collector == collector
+                    )
+                )
+            )
+            for row in rows:
+                doc = json.loads(row.doc)
+                source = doc.get("source")
+                if isinstance(source, dict):
+                    source["collected_at"] = collected_at
+                row.doc = canonical_json(doc)
+                row.collected_at = collected_at
+                session.add(row)
+            session.commit()
+            return len(rows)
+
     # -- edges ------------------------------------------------------------------
 
     def replace_collector_edges(self, collector: str, rows: Sequence[EdgeRow]) -> None:

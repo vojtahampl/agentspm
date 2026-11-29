@@ -88,6 +88,15 @@ class GitRepoSettings:
     token: str | None = None
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
     max_files_per_repo: int = DEFAULT_MAX_FILES_PER_REPO
+    #: Namespace segments a manifest-declared agent URN may use (audit 2A5):
+    #: ``agentspm:agent:<namespace>:<name>``. Defaults to the collector's own
+    #: ``org`` — a scanned repo must not quietly declare documents under
+    #: another organisation's URN space.
+    urn_namespaces: tuple[str, ...] = ()
+    #: ``warn`` (default): an out-of-namespace URN is kept but flagged;
+    #: ``enforce``: the declared URN is refused and replaced with the
+    #: repo-derived one (the manifest stays visible under its own namespace).
+    urn_binding: Literal["warn", "enforce"] = "warn"
 
     @classmethod
     def from_config(
@@ -105,17 +114,27 @@ class GitRepoSettings:
         repos = tuple(str(repo) for repo in repos_raw if repo)
         if not repos:
             raise CollectorConfigError("gitrepo: config value 'repos' must not be empty")
+        org = str(config.get("org") or "org")
+        namespaces_raw = config.get("urn_namespaces") or []
+        namespaces = tuple(str(ns) for ns in namespaces_raw if ns)
+        binding = str(config.get("urn_binding") or "warn").lower()
+        if binding not in ("warn", "enforce"):
+            raise CollectorConfigError(
+                f"gitrepo: urn_binding must be 'warn' or 'enforce', got {binding!r}"
+            )
         return cls(
             provider="github" if provider == "github" else "gitlab",
             base_url=require_str(config, "base_url", collector=COLLECTOR_NAME).rstrip("/"),
             repos=repos,
-            org=str(config.get("org") or "org"),
+            org=org,
             ref=str(config["ref"]) if config.get("ref") else None,
             token=env.get(token_env) or None,
             max_file_bytes=int(config.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES)),
             max_files_per_repo=int(
                 config.get("max_files_per_repo", DEFAULT_MAX_FILES_PER_REPO)
             ),
+            urn_namespaces=namespaces if namespaces else (org,),
+            urn_binding="enforce" if binding == "enforce" else "warn",
         )
 
 
@@ -359,7 +378,13 @@ class GitRepoCollector:
         return [document]
 
     def _map_agent(
-        self, repo: str, file: RepoFile, parsed: Any, collected_at: str, raw_ref: str
+        self,
+        repo: str,
+        file: RepoFile,
+        parsed: Any,
+        collected_at: str,
+        raw_ref: str,
+        stats: CollectorStats,
     ) -> list[dict[str, Any]]:
         if not isinstance(parsed, dict):
             log.warning(
@@ -368,14 +393,40 @@ class GitRepoCollector:
                 raw_ref=raw_ref,
             )
             return []
+        settings = self._settings
         org = self._settings.org
         stem = file.path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        fallback = f"agentspm:agent:{org}:{urn_name_segment(repo)}-{urn_name_segment(stem)}"
         declared_id = parsed.get("id")
-        urn = (
-            str(declared_id)
-            if isinstance(declared_id, str) and declared_id.startswith("agentspm:agent:")
-            else f"agentspm:agent:{org}:{urn_name_segment(repo)}-{urn_name_segment(stem)}"
-        )
+        urn = fallback
+        if isinstance(declared_id, str) and declared_id.startswith("agentspm:agent:"):
+            urn = str(declared_id)
+            # Bind manifest-declared URNs to the configured namespace(s)
+            # (audit 2A5): a scanned repo must not quietly declare documents
+            # under another organisation's URN space. Same-namespace URNs stay
+            # untouched — that is the intended gateway<->git join on URN
+            # equality. Default is warn-and-keep (surgical); `urn_binding:
+            # enforce` refuses the foreign URN and keeps the manifest visible
+            # under its repo-derived URN instead.
+            allowed = settings.urn_namespaces or (org,)
+            namespace = urn.split(":")[2] if len(urn.split(":")) >= 4 else ""
+            if namespace not in allowed:
+                if settings.urn_binding == "enforce":
+                    stats.warn(
+                        f"urn-binding: {raw_ref} declared agent URN '{urn}' outside "
+                        f"the allowed namespace(s) {sorted(allowed)}; replaced with "
+                        f"'{fallback}' (urn_binding: enforce)",
+                        repo=repo,
+                    )
+                    urn = fallback
+                else:
+                    stats.warn(
+                        f"urn-binding: {raw_ref} declares agent URN '{urn}' outside "
+                        f"the allowed namespace(s) {sorted(allowed)}; kept as "
+                        "declared — set gitrepo.urn_binding: enforce to pin "
+                        "manifests to their repo namespace",
+                        repo=repo,
+                    )
         document: dict[str, Any] = {
             "id": urn,
             "kind": "Agent",
@@ -407,6 +458,24 @@ class GitRepoCollector:
                 complete = False
                 reasons.append(f"{repo}: {type(exc).__name__}: {exc}")
                 log.warning("gitrepo_repo_failed", repo=repo, error=str(exc))
+        # Same agent URN declared by TWO DIFFERENT repositories is a collision
+        # worth seeing (audit 2A5): in-batch dedupe keeps the first manifest,
+        # but which repository owns the URN is an operator decision.
+        declared_by: dict[str, set[str]] = {}
+        for document in raw_documents:
+            if document.get("kind") != "Agent":
+                continue
+            repo_name = str((document.get("publisher") or {}).get("repo", ""))
+            declared_by.setdefault(str(document["id"]), set()).add(repo_name)
+        for urn in sorted(declared_by):
+            repos_declaring = declared_by[urn]
+            if len(repos_declaring) > 1:
+                stats.warn(
+                    f"urn-binding: agent URN '{urn}' is declared by multiple "
+                    f"repositories ({', '.join(sorted(repos_declaring))}); the "
+                    "first manifest in the batch wins — review which repository "
+                    "owns the URN",
+                )
         validated: list[AssetDocument] = []
         for document in raw_documents:
             raw_ref = str(document.get("source", {}).get("raw_ref", "<unknown>"))
@@ -474,7 +543,9 @@ class GitRepoCollector:
                 parsed = _safe_yaml(text, raw_ref=raw_ref)
                 if parsed is None:
                     continue  # dropped + logged by _safe_yaml
-                documents.extend(self._map_agent(repo, file, parsed, collected_at, raw_ref))
+                documents.extend(
+                    self._map_agent(repo, file, parsed, collected_at, raw_ref, stats)
+                )
         return documents
 
 

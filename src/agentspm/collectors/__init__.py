@@ -42,7 +42,7 @@ from agentspm.collectors.base import (
     load_config,
     register_collector,
 )
-from agentspm.graph.merge import CollectorBatch, MergeResult, merge_batch
+from agentspm.graph.merge import CollectorBatch, MergeResult, merge_batch, rebuild_assets
 from agentspm.graph.store import GraphStore
 
 log = structlog.get_logger(__name__)
@@ -113,7 +113,9 @@ def run_collectors(
       batch: the previous snapshot stays, the partial-scan marker is set;
     * ``complete=False`` -> same partial semantics (reason recorded);
     * ``unchanged=True`` -> the merge is skipped entirely (the source
-      attested nothing changed, e.g. inventory ETag/304);
+      attested nothing changed, e.g. inventory ETag/304); when the result
+      carries ``verified_at``, the collector's stored ``collected_at`` is
+      refreshed first — unchanged means fresh, not stale (audit 2A3);
     * collector ``state`` is persisted in ``meta`` and handed back next run.
     """
     outcomes: list[RunOutcome] = []
@@ -144,6 +146,13 @@ def run_collectors(
             store.set_meta_json(STATE_META_PREFIX + collector.name, dict(result.state))
         if result.unchanged:
             log.info("collector_unchanged", collector=collector.name)
+            # audit 2A3: an unchanged source re-attested its snapshot as current
+            # — refresh its collected_at instead of letting freshness go stale,
+            # then re-merge so assets and provenance carry the new timestamps.
+            if result.verified_at and store.touch_collector_contributions(
+                collector.name, result.verified_at
+            ):
+                rebuild_assets(store)
             outcomes.append(
                 RunOutcome(
                     collector=collector.name,

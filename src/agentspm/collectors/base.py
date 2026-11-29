@@ -75,6 +75,11 @@ class CollectResult:
     ``events`` carries chain-verified gateway events (derive-stage input,
     never documents). ``state`` is persisted by the runner under
     ``collector_state:<name>`` in ``meta`` and handed back on the next run.
+
+    ``verified_at`` (audit 2A3): on an unchanged collect, the RFC3339 time at
+    which the source re-attested the snapshot as current. The runner then
+    refreshes ``collected_at`` on this collector's contributions — an
+    unchanged source is *fresh*, not stale.
     """
 
     collector: str
@@ -86,6 +91,7 @@ class CollectResult:
     state: Mapping[str, Any] | None = None
     dropped: int = 0
     warnings: tuple[str, ...] = ()
+    verified_at: str | None = None
 
 
 @runtime_checkable

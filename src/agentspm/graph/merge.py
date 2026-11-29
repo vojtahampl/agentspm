@@ -51,6 +51,10 @@ ATTESTED_ONLY = frozenset(
 
 PARTIAL_SCAN_META = "partial_scan"
 SUSPECTED_DUPLICATES_META = "suspected_duplicates"
+#: Cross-collector conflicts on the same URN attribute (audit 2A5): the
+#: attested winner holds, but the conflict is persisted and listed in the
+#: report — a log line alone is not "visible".
+URN_CONFLICTS_META = "urn_attribute_conflicts"
 _HUMAN_AI_ACT_PREFIX = "ai_act:"
 
 _ENVELOPE_KEYS = frozenset({"id", "kind", "schema_version", "source", "ai_act", "edges"})
@@ -99,6 +103,7 @@ class _MergedAsset:
     doc: dict[str, Any]
     provenance: list[ProvenanceRow] = field(default_factory=list)
     primary_collector: str = ""
+    conflicts: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _parse_ts(value: str) -> datetime:
@@ -330,6 +335,17 @@ def _merge_contributions(
                 winner_trust=winner.trust_class,
                 sources=sorted(distinct_collectors),
             )
+            # Persisted (values deliberately excluded — a conflicting value can
+            # be personal data; attribute + collectors identify the dispute).
+            result.conflicts.append(
+                {
+                    "urn": asset_id,
+                    "attribute": path,
+                    "winner_collector": winner.collector,
+                    "winner_trust": winner.trust_class,
+                    "sources": sorted(distinct_collectors),
+                }
+            )
         result.provenance.append(
             ProvenanceRow(
                 asset_id=asset_id,
@@ -384,6 +400,7 @@ def rebuild_assets(store: GraphStore) -> tuple[list[str], list[str]]:
     for urn in removed:
         store.delete_asset(urn)
 
+    conflicts: list[dict[str, Any]] = []
     for asset_id in contribution_ids:
         rows = store.contributions_for(asset_id)
         merged = _merge_contributions(asset_id, rows)
@@ -403,11 +420,14 @@ def rebuild_assets(store: GraphStore) -> tuple[list[str], list[str]]:
         store.clear_asset_provenance(asset_id)
         store.set_provenance(merged.provenance)
         store.save_merged_doc(merged.doc, source_collector=merged.primary_collector)
+        conflicts.extend(merged.conflicts)
 
     store.set_meta_json(
         SUSPECTED_DUPLICATES_META,
         [list(pair) for pair in _suspected_duplicates(contribution_ids)],
     )
+    # Recomputed wholesale on every rebuild — stale conflicts clear themselves.
+    store.set_meta_json(URN_CONFLICTS_META, conflicts)
     return contribution_ids, removed
 
 

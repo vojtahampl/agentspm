@@ -82,6 +82,15 @@ collectors:
     # skipped/dropped and logged, never repaired):
     max_file_bytes: 1048576 # 1 MiB per file
     max_files_per_repo: 200
+    # URN binding for manifest-declared agent ids (audit 2A5): a manifest may
+    # declare `agentspm:agent:<namespace>:<name>` only inside these namespace
+    # segments (default: the `org` above). Outside -> flagged in the report;
+    # with `urn_binding: enforce` the declared URN is refused and the manifest
+    # keeps its repo-derived URN instead. Same-namespace URNs are untouched —
+    # that is the intended gateway<->git join.
+    # urn_namespaces:
+    #   - ${AGENTSPM_ORG}
+    # urn_binding: warn # warn | enforce
   gateway:
     enabled: false
     base_url: https://gateway.example.com
@@ -123,6 +132,19 @@ opa:
 # Policy pack location override (default: ./policies/v0.1 or the packaged
 # checkout layout); evaluate always passes the pack's capabilities.json.
 # policies_dir: policies/v0.1
+
+# Derive-stage rules (audit 2A2). Both are computed from event timestamps in
+# the data — never the wall clock — so repeated scans over an unchanged source
+# stay deterministic (same graph_hash, same shadow_agents list).
+derive:
+  # A shadow observation whose newest event is older than this many days
+  # (relative to the newest event time the accumulator holds) ages out of
+  # `shadow_agents` and its accumulator record is pruned. 0 disables aging.
+  shadow_agent_max_age_days: 90
+  # Hard cap on tracked per-agent event records. Over the cap, records of
+  # agents NOT in the inventory are evicted oldest-first; every eviction is
+  # recorded in the report coverage (`events_observed_truncated`). 0 disables.
+  events_observed_max_agents: 1000
 
 # Deployment values the evaluate stage injects as data.config (tri-state:
 # a missing allowlist makes the dependent controls report "unknown", never

@@ -116,6 +116,49 @@ def test_unchanged_result_skips_merge_and_keeps_snapshot(store: GraphStore) -> N
     assert store.get_asset("agentspm:tool:contoso:cached-tool") is not None
 
 
+def test_2a3_unchanged_scan_with_verified_at_refreshes_collected_at(
+    store: GraphStore,
+) -> None:
+    """Acceptance 2A3(b): a scan that came back `unchanged` refreshes the
+    collector's `collected_at` — the source re-attested the snapshot as
+    current, so its freshness is the verification time, not the last fetch."""
+    doc = _doc("agentspm:tool:contoso:cached-tool", "gw")
+    merge_batch(store, CollectorBatch(collector="gw", documents=(doc,)))
+    hash_before = store.compute_graph_hash()
+
+    verified_at = "2026-11-29T09:00:00Z"
+    unchanged = StubCollector(
+        "gw",
+        CollectResult(collector="gw", unchanged=True, verified_at=verified_at),
+    )
+    outcomes = run_collectors(store, [unchanged])
+    assert outcomes[0].status == "unchanged"
+
+    urn = "agentspm:tool:contoso:cached-tool"
+    contribution = store.contributions_for(urn)[0]
+    assert contribution.collected_at == verified_at
+    asset_row = next(row for row in store.list_asset_rows() if row.id == urn)
+    assert asset_row.collected_at == verified_at
+    merged = store.get_asset(urn)
+    assert merged is not None and merged["source"]["collected_at"] == verified_at
+    assert all(
+        row.collected_at == verified_at for row in store.provenance_for(urn)
+    )
+    # timestamps are excluded from the canonical hash: refresh is not "change"
+    assert store.compute_graph_hash() == hash_before
+
+
+def test_2a3_unchanged_scan_without_verified_at_keeps_old_collected_at(
+    store: GraphStore,
+) -> None:
+    doc = _doc("agentspm:tool:contoso:cached-tool", "gw")
+    merge_batch(store, CollectorBatch(collector="gw", documents=(doc,)))
+    unchanged = StubCollector("gw", CollectResult(collector="gw", unchanged=True))
+    run_collectors(store, [unchanged])
+    contribution = store.contributions_for("agentspm:tool:contoso:cached-tool")[0]
+    assert contribution.collected_at == "2026-10-16T08:00:00Z"
+
+
 def test_state_is_persisted_and_handed_back(store: GraphStore) -> None:
     first = StubCollector(
         "statey",
