@@ -1,0 +1,1121 @@
+{
+  "coverage": {
+    "assets_by_kind": {
+      "Agent": 5
+    },
+    "assets_total": 5,
+    "collectors": {
+      "entra-agent-id": {
+        "documents": 2,
+        "dropped": 0,
+        "status": "merged",
+        "warnings": []
+      },
+      "power-platform": {
+        "documents": 3,
+        "dropped": 0,
+        "status": "merged",
+        "warnings": []
+      }
+    },
+    "coverage_percent": 0.0,
+    "dropped_documents": {
+      "by_collector": {},
+      "total": 0
+    },
+    "events_observed_truncated": {},
+    "fail": 0,
+    "findings_dropped": 0,
+    "findings_total": 45,
+    "partial_scan": {},
+    "pass": 0,
+    "shadow_agents": [],
+    "unattested_declarations": [],
+    "unknown": 45
+  },
+  "findings": [
+    {
+      "control_id": "DATA-001",
+      "evidence": {
+        "dlp_profile": null,
+        "sensitive_reads": [],
+        "undetermined_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-001:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-001",
+      "evidence": {
+        "dlp_profile": null,
+        "sensitive_reads": [],
+        "undetermined_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-001:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-001",
+      "evidence": {
+        "dlp_profile": null,
+        "sensitive_reads": [],
+        "undetermined_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-001:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-001",
+      "evidence": {
+        "dlp_profile": null,
+        "sensitive_reads": [],
+        "undetermined_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-001:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-001",
+      "evidence": {
+        "dlp_profile": null,
+        "sensitive_reads": [],
+        "undetermined_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-001:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-002",
+      "evidence": {
+        "models_outside_eu_eea": [],
+        "models_undetermined": [],
+        "sensitive_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-002:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-002",
+      "evidence": {
+        "models_outside_eu_eea": [],
+        "models_undetermined": [],
+        "sensitive_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-002:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-002",
+      "evidence": {
+        "models_outside_eu_eea": [],
+        "models_undetermined": [],
+        "sensitive_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-002:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-002",
+      "evidence": {
+        "models_outside_eu_eea": [],
+        "models_undetermined": [],
+        "sensitive_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-002:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "DATA-002",
+      "evidence": {
+        "models_outside_eu_eea": [],
+        "models_undetermined": [],
+        "sensitive_reads": [],
+        "unknown_if": [
+          "Agent.edges.reads is null: read edges were not collected"
+        ]
+      },
+      "id": "DATA-002:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-001",
+      "evidence": {
+        "enforcement_status": null,
+        "lifecycle": null,
+        "routed_via": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production",
+          "Agent.edges.routed_via is null: routing was not attested or declared"
+        ]
+      },
+      "id": "EGRESS-001:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-001",
+      "evidence": {
+        "enforcement_status": null,
+        "lifecycle": null,
+        "routed_via": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production",
+          "Agent.edges.routed_via is null: routing was not attested or declared"
+        ]
+      },
+      "id": "EGRESS-001:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-001",
+      "evidence": {
+        "enforcement_status": null,
+        "lifecycle": null,
+        "routed_via": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production",
+          "Agent.edges.routed_via is null: routing was not attested or declared"
+        ]
+      },
+      "id": "EGRESS-001:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-001",
+      "evidence": {
+        "enforcement_status": null,
+        "lifecycle": null,
+        "routed_via": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production",
+          "Agent.edges.routed_via is null: routing was not attested or declared"
+        ]
+      },
+      "id": "EGRESS-001:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-001",
+      "evidence": {
+        "enforcement_status": null,
+        "lifecycle": null,
+        "routed_via": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production",
+          "Agent.edges.routed_via is null: routing was not attested or declared"
+        ]
+      },
+      "id": "EGRESS-001:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-002",
+      "evidence": {
+        "audit_sink": null,
+        "audit_sink_allowlist": null,
+        "unknown_if": [
+          "Agent.controls.audit_sink is null: audit posture was not collected"
+        ]
+      },
+      "id": "EGRESS-002:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-002",
+      "evidence": {
+        "audit_sink": null,
+        "audit_sink_allowlist": null,
+        "unknown_if": [
+          "Agent.controls.audit_sink is null: audit posture was not collected"
+        ]
+      },
+      "id": "EGRESS-002:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-002",
+      "evidence": {
+        "audit_sink": null,
+        "audit_sink_allowlist": null,
+        "unknown_if": [
+          "Agent.controls.audit_sink is null: audit posture was not collected"
+        ]
+      },
+      "id": "EGRESS-002:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-002",
+      "evidence": {
+        "audit_sink": null,
+        "audit_sink_allowlist": null,
+        "unknown_if": [
+          "Agent.controls.audit_sink is null: audit posture was not collected"
+        ]
+      },
+      "id": "EGRESS-002:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "EGRESS-002",
+      "evidence": {
+        "audit_sink": null,
+        "audit_sink_allowlist": null,
+        "unknown_if": [
+          "Agent.controls.audit_sink is null: audit posture was not collected"
+        ]
+      },
+      "id": "EGRESS-002:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-001",
+      "evidence": {
+        "identity_type": null,
+        "runs_as": null,
+        "unknown_if": [
+          "Agent.edges.runs_as is null: identity binding was not collected"
+        ]
+      },
+      "id": "ID-001:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-001",
+      "evidence": {
+        "identity_type": null,
+        "runs_as": null,
+        "unknown_if": [
+          "Agent.edges.runs_as is null: identity binding was not collected"
+        ]
+      },
+      "id": "ID-001:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-001",
+      "evidence": {
+        "identity_type": null,
+        "runs_as": null,
+        "unknown_if": [
+          "Agent.edges.runs_as is null: identity binding was not collected"
+        ]
+      },
+      "id": "ID-001:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-001",
+      "evidence": {
+        "identity_type": null,
+        "runs_as": null,
+        "unknown_if": [
+          "Agent.edges.runs_as is null: identity binding was not collected"
+        ]
+      },
+      "id": "ID-001:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-001",
+      "evidence": {
+        "identity_type": null,
+        "runs_as": null,
+        "unknown_if": [
+          "Agent.edges.runs_as is null: identity binding was not collected"
+        ]
+      },
+      "id": "ID-001:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-002",
+      "evidence": {
+        "human_in_loop": null,
+        "unknown_if": [
+          "Agent.edges.invokes is null: tool invocations were not collected"
+        ],
+        "write_scopes": []
+      },
+      "id": "ID-002:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-002",
+      "evidence": {
+        "human_in_loop": null,
+        "unknown_if": [
+          "Agent.edges.invokes is null: tool invocations were not collected"
+        ],
+        "write_scopes": []
+      },
+      "id": "ID-002:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-002",
+      "evidence": {
+        "human_in_loop": null,
+        "unknown_if": [
+          "Agent.edges.invokes is null: tool invocations were not collected"
+        ],
+        "write_scopes": []
+      },
+      "id": "ID-002:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-002",
+      "evidence": {
+        "human_in_loop": null,
+        "unknown_if": [
+          "Agent.edges.invokes is null: tool invocations were not collected"
+        ],
+        "write_scopes": []
+      },
+      "id": "ID-002:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "ID-002",
+      "evidence": {
+        "human_in_loop": null,
+        "unknown_if": [
+          "Agent.edges.invokes is null: tool invocations were not collected"
+        ],
+        "write_scopes": []
+      },
+      "id": "ID-002:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-001",
+      "evidence": {
+        "lifecycle": null,
+        "owner": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production"
+        ]
+      },
+      "id": "INV-001:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-001",
+      "evidence": {
+        "lifecycle": null,
+        "owner": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production"
+        ]
+      },
+      "id": "INV-001:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-001",
+      "evidence": {
+        "lifecycle": null,
+        "owner": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production"
+        ]
+      },
+      "id": "INV-001:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-001",
+      "evidence": {
+        "lifecycle": null,
+        "owner": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production"
+        ]
+      },
+      "id": "INV-001:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-001",
+      "evidence": {
+        "lifecycle": null,
+        "owner": null,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is in production"
+        ]
+      },
+      "id": "INV-001:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "high",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-002",
+      "evidence": {
+        "publisher": null,
+        "signature": null,
+        "unknown_if": [
+          "Agent.publisher is null: publisher provenance was not collected"
+        ]
+      },
+      "id": "INV-002:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-002",
+      "evidence": {
+        "publisher": null,
+        "signature": null,
+        "unknown_if": [
+          "Agent.publisher is null: publisher provenance was not collected"
+        ]
+      },
+      "id": "INV-002:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-002",
+      "evidence": {
+        "publisher": null,
+        "signature": null,
+        "unknown_if": [
+          "Agent.publisher is null: publisher provenance was not collected"
+        ]
+      },
+      "id": "INV-002:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-002",
+      "evidence": {
+        "publisher": null,
+        "signature": null,
+        "unknown_if": [
+          "Agent.publisher is null: publisher provenance was not collected"
+        ]
+      },
+      "id": "INV-002:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-002",
+      "evidence": {
+        "publisher": null,
+        "signature": null,
+        "unknown_if": [
+          "Agent.publisher is null: publisher provenance was not collected"
+        ]
+      },
+      "id": "INV-002:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "medium",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-003",
+      "evidence": {
+        "last_seen": null,
+        "lifecycle": null,
+        "stale_after_days": 90,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is retired",
+          "Agent.last_seen is null: activity was not collected"
+        ]
+      },
+      "id": "INV-003:agentspm:agent:contoso-lab:aid-agent-e-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "low",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-e-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-e-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-003",
+      "evidence": {
+        "last_seen": null,
+        "lifecycle": null,
+        "stale_after_days": 90,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is retired",
+          "Agent.last_seen is null: activity was not collected"
+        ]
+      },
+      "id": "INV-003:agentspm:agent:contoso-lab:aid-agent-f-id",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "low",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "entra-agent-id",
+        "raw_ref": "/v1.0/servicePrincipals/agent-f-id",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:aid-agent-f-id",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-003",
+      "evidence": {
+        "last_seen": null,
+        "lifecycle": null,
+        "stale_after_days": 90,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is retired",
+          "Agent.last_seen is null: activity was not collected"
+        ]
+      },
+      "id": "INV-003:agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "low",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-f)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-f",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-003",
+      "evidence": {
+        "last_seen": null,
+        "lifecycle": null,
+        "stale_after_days": 90,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is retired",
+          "Agent.last_seen is null: activity was not collected"
+        ]
+      },
+      "id": "INV-003:agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "low",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-a)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-a",
+      "trust_class": "declared"
+    },
+    {
+      "control_id": "INV-003",
+      "evidence": {
+        "last_seen": null,
+        "lifecycle": null,
+        "stale_after_days": 90,
+        "unknown_if": [
+          "Agent.lifecycle is null: cannot decide whether the agent is retired",
+          "Agent.last_seen is null: activity was not collected"
+        ]
+      },
+      "id": "INV-003:agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "policy_pack_version": "0.1.0",
+      "result": "unknown",
+      "scan_id": "44444444-4444-4444-8444-444444444444",
+      "severity": "low",
+      "source": {
+        "collected_at": "2026-11-29T15:25:56Z",
+        "collector": "power-platform",
+        "raw_ref": "/environments/lab-env/api/data/v9.2/bots(agent-b)",
+        "trust_class": "declared"
+      },
+      "subject_id": "agentspm:agent:contoso-lab:pp-lab-env-agent-b",
+      "trust_class": "declared"
+    }
+  ],
+  "header": {
+    "classification": "internal",
+    "disclaimer": "All framework mappings (maps_to) in the policy pack carry status 'verify': they are working references that no person in a compliance role has confirmed yet. This report checks posture signals against the policy pack; it is not legal advice and it does not certify any regulatory outcome.",
+    "generated_at": "2026-11-29T15:25:56Z",
+    "graph_hash": "fbae707b40b50b477ecf62daf6f61d808e80e3cb19ea3cc4763905d3e2fcd402",
+    "policy_pack_hash": "e6fd26583cd6168c3645eecf42502c5b1d29553bfac844ef11c2a3e2b483bb93",
+    "policy_pack_version": "0.1.0",
+    "profile": "redacted",
+    "retention": {
+      "raw_days": 90,
+      "redacted_days": 90
+    },
+    "scan_id": "44444444-4444-4444-8444-444444444444",
+    "synthetic_data": false,
+    "title": "agentspm posture report"
+  },
+  "suspected_duplicates": [],
+  "urn_conflicts": []
+}
