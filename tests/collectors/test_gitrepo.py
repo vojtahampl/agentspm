@@ -309,3 +309,120 @@ def test_github_json_envelope_is_refused_not_parsed() -> None:
     # The base64 envelope must NEVER become an asset named after the file.
     names = [getattr(d, "name", None) for d in result.documents]
     assert "claims.yaml" not in names
+
+
+# -- audit 2A5: manifest URN namespace binding --------------------------------
+
+FOREIGN_NS_AGENT_YAML = "id: agentspm:agent:othercorp:foreign-bot\nname: Foreign bot\n"
+OWN_NS_AGENT_YAML = "id: agentspm:agent:contoso:payments-bot\nname: Payments bot\n"
+SECOND_REPO = "ai/second-repo"
+
+
+def _manifest_handler(files_by_repo: dict[str, dict[str, str]]) -> Any:
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        for repo, files in files_by_repo.items():
+            if path == f"/repos/{repo}":
+                return httpx.Response(200, json={"default_branch": "main"})
+            if path == f"/repos/{repo}/git/trees/main":
+                tree = [
+                    {"path": n, "type": "blob", "size": len(c), "sha": f"sha-{n}"}
+                    for n, c in files.items()
+                ]
+                return httpx.Response(200, json={"tree": tree, "truncated": False})
+            prefix = f"/repos/{repo}/contents/"
+            if path.startswith(prefix):
+                name = path.removeprefix(prefix)
+                if name in files:
+                    return httpx.Response(200, text=files[name])
+        return httpx.Response(404, json={"message": f"no route {path}"})
+
+    return handler
+
+
+def test_2a5_foreign_namespace_urn_is_flagged_and_kept_by_default() -> None:
+    """Acceptance 2A5(b): a manifest declaring a URN outside the allowed
+    namespace(s) is VISIBLE — default mode keeps the declaration (surgical,
+    nothing is dropped) but flags it in the collector warnings."""
+    handler = _manifest_handler({REPO: {"agents/foreign.yaml": FOREIGN_NS_AGENT_YAML}})
+    collector, _ = _collector(handler, _github_settings())
+    result = collector.collect()
+    assert [d.id for d in result.documents] == ["agentspm:agent:othercorp:foreign-bot"]
+    binding = [w for w in result.warnings if w.startswith("urn-binding:")]
+    assert len(binding) == 1
+    assert "othercorp" in binding[0] and "contoso" in binding[0]
+
+
+def test_2a5_enforce_replaces_foreign_namespace_urn_with_repo_derived() -> None:
+    """`urn_binding: enforce` refuses the foreign URN; the manifest stays
+    visible under its repo-derived URN (never silently dropped)."""
+    handler = _manifest_handler({REPO: {"agents/foreign.yaml": FOREIGN_NS_AGENT_YAML}})
+    collector, _ = _collector(handler, _github_settings(urn_binding="enforce"))
+    result = collector.collect()
+    assert [d.id for d in result.documents] == [
+        "agentspm:agent:contoso:ai-agents-monorepo-foreign"
+    ]
+    binding = [w for w in result.warnings if w.startswith("urn-binding:")]
+    assert len(binding) == 1 and "enforce" in binding[0]
+
+
+def test_2a5_same_namespace_urn_passes_unflagged_the_gateway_git_join_case() -> None:
+    """A manifest declaring a URN in its OWN namespace is the intended
+    gateway<->git join on URN equality — no flag, declaration kept verbatim."""
+    handler = _manifest_handler({REPO: {"agents/payments.yaml": OWN_NS_AGENT_YAML}})
+    collector, _ = _collector(handler, _github_settings())
+    result = collector.collect()
+    assert [d.id for d in result.documents] == ["agentspm:agent:contoso:payments-bot"]
+    assert not [w for w in result.warnings if w.startswith("urn-binding:")]
+
+
+def test_2a5_same_urn_declared_by_two_repositories_is_flagged() -> None:
+    """Two different repositories declaring the SAME agent URN is a collision:
+    in-batch dedupe keeps the first manifest, and the dispute is flagged."""
+    handler = _manifest_handler(
+        {
+            REPO: {"agents/payments.yaml": OWN_NS_AGENT_YAML},
+            SECOND_REPO: {"agents/payments.yaml": OWN_NS_AGENT_YAML},
+        }
+    )
+    collector, _ = _collector(handler, _github_settings(repos=(REPO, SECOND_REPO)))
+    result = collector.collect()
+    assert [d.id for d in result.documents] == ["agentspm:agent:contoso:payments-bot"]
+    collision = [
+        w for w in result.warnings if "declared by multiple repositories" in w
+    ]
+    assert len(collision) == 1
+    assert REPO in collision[0] and SECOND_REPO in collision[0]
+
+
+def test_2a5_urn_binding_config_is_validated() -> None:
+    from agentspm.collectors.base import CollectorConfigError
+
+    with pytest.raises(CollectorConfigError):
+        GitRepoSettings.from_config(
+            {
+                "provider": "github",
+                "base_url": GITHUB_API,
+                "repos": [REPO],
+                "urn_binding": "drop",
+            },
+            {},
+        )
+    settings = GitRepoSettings.from_config(
+        {
+            "provider": "github",
+            "base_url": GITHUB_API,
+            "repos": [REPO],
+            "org": "contoso",
+            "urn_namespaces": ["contoso", "contoso-labs"],
+            "urn_binding": "enforce",
+        },
+        {},
+    )
+    assert settings.urn_namespaces == ("contoso", "contoso-labs")
+    assert settings.urn_binding == "enforce"
+    defaulted = GitRepoSettings.from_config(
+        {"provider": "github", "base_url": GITHUB_API, "repos": [REPO], "org": "contoso"},
+        {},
+    )
+    assert defaulted.urn_namespaces == ("contoso",)

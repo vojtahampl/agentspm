@@ -82,6 +82,15 @@ collectors:
     # skipped/dropped and logged, never repaired):
     max_file_bytes: 1048576 # 1 MiB per file
     max_files_per_repo: 200
+    # URN binding for manifest-declared agent ids (audit 2A5): a manifest may
+    # declare `agentspm:agent:<namespace>:<name>` only inside these namespace
+    # segments (default: the `org` above). Outside -> flagged in the report;
+    # with `urn_binding: enforce` the declared URN is refused and the manifest
+    # keeps its repo-derived URN instead. Same-namespace URNs are untouched —
+    # that is the intended gateway<->git join.
+    # urn_namespaces:
+    #   - ${AGENTSPM_ORG}
+    # urn_binding: warn # warn | enforce
   gateway:
     enabled: false
     base_url: https://gateway.example.com

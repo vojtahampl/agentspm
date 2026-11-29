@@ -136,6 +136,7 @@ def render_sarif(report: dict[str, Any], controls: list[dict[str, Any]]) -> str:
             "retention": header["retention"],
             "coverage": report["coverage"],
             "suspected_duplicates": report["suspected_duplicates"],
+            "urn_conflicts": report.get("urn_conflicts") or [],
             "disclaimer": header["disclaimer"],
             "synthetic_data": header["synthetic_data"],
         },

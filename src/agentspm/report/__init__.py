@@ -32,7 +32,11 @@ from agentspm.graph.derive import (
     SHADOW_AGENTS_META,
     UNATTESTED_DECLARATIONS_META,
 )
-from agentspm.graph.merge import PARTIAL_SCAN_META, SUSPECTED_DUPLICATES_META
+from agentspm.graph.merge import (
+    PARTIAL_SCAN_META,
+    SUSPECTED_DUPLICATES_META,
+    URN_CONFLICTS_META,
+)
 from agentspm.graph.store import GraphStore
 
 # meta keys written by the scan/evaluate commands and read back here.
@@ -271,6 +275,9 @@ def build_report(
         "coverage": _coverage(findings, store),
         "findings": findings,
         "suspected_duplicates": [list(pair) for pair in duplicates],
+        # Cross-collector conflicts on the same URN attribute (audit 2A5): the
+        # attested winner holds, but the dispute is part of the report.
+        "urn_conflicts": store.get_meta_json(URN_CONFLICTS_META) or [],
     }
     if synthetic:
         report["header"]["synthetic_note"] = SYNTHETIC_NOTE

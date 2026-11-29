@@ -230,6 +230,33 @@ def render_md(report: dict[str, Any], controls: list[dict[str, Any]] | None = No
             lines.append("_None._")
         lines.append("")
 
+    conflicts = report.get("urn_conflicts") or []
+    lines += [f"## URN attribute conflicts ({len(conflicts)})", ""]
+    if conflicts:
+        lines += [
+            "Two collectors asserted different values for the same attribute of "
+            "the same URN. The attested (or most recent) winner holds — INV-08 "
+            "— but the dispute itself is posture signal:",
+            "",
+            "| URN | Attribute | Winner (collector / trust) | Sources |",
+            "|---|---|---|---|",
+        ]
+        lines += [
+            "| {urn} | {attr} | {winner} | {sources} |".format(
+                urn=md_escape(conflict.get("urn", "")),
+                attr=md_escape(conflict.get("attribute", "")),
+                winner=md_escape(
+                    f"{conflict.get('winner_collector', '')} / "
+                    f"{conflict.get('winner_trust', '')}"
+                ),
+                sources=md_escape(", ".join(conflict.get("sources") or [])),
+            )
+            for conflict in conflicts
+        ]
+    else:
+        lines.append("_None._")
+    lines.append("")
+
     duplicates = report["suspected_duplicates"]
     lines += [f"## Suspected duplicates ({len(duplicates)})", ""]
     if duplicates:
