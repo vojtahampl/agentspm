@@ -1,13 +1,16 @@
 # agentspm
 
-**Agent Security Posture Management (Agent-SPM) blueprint for EU-regulated,
-self-hosted environments.** agentspm inventories the AI agents an
-organization already runs — their identities, credentials, data access and
-enforcement-point routing — into a vendor-neutral asset graph with
-provenance, evaluates it against an auditable OPA/Rego policy pack
-(13 tri-state controls), and renders evidence-grade reports whose findings
-map to EU frameworks (NIS2/ZoKB, DORA, AI Act, GDPR, ISO 27001/42001 — every
-mapping `status: verify` until a human with a compliance role confirms it).
+**A read-only check of what you actually know about the AI agents your
+organization runs — and what someone merely declared.** agentspm reads the
+agent estate from sources you already have (your IdP, git manifests, an
+enforcement point's posture feed) into one asset graph where every
+attribute carries its provenance — `attested`, `declared`, or absent,
+which is reported as *unknown*, never guessed. It evaluates that graph
+against an auditable OPA/Rego policy pack (13 tri-state controls) and
+renders evidence-grade reports whose findings map to EU frameworks
+(NIS2/ZoKB, DORA, AI Act, GDPR, ISO 27001/42001 — every mapping
+`status: verify` until a human with a compliance role confirms it).
+Built for EU-regulated, self-hosted environments.
 
 > **Status: public, v0.1 line (pre-1.0 — interfaces may still move).**
 > Install: `pip install agentspm` · releases carry keyless Sigstore
@@ -47,6 +50,32 @@ contract, not a dependency.
   `fail`; framework anchors stay `status: verify` until confirmed by a person
   with a compliance role.
 - No web UI, no SaaS, no multi-tenant mode, no model artifact scanning.
+
+## What agentspm does not see
+
+The boundary of every claim in this README:
+
+- **Agents without an identity.** An agent that produces no identity
+  object and no registry row in any plane agentspm reads appears nowhere
+  in the graph — and the report cannot show that gap, because coverage
+  measures attributes of *known* assets, never completeness of the asset
+  set (`docs/adr/ADR-0005-end-user-saas-agent-discovery-boundary.md`).
+- **What data an agent reaches through connectors.** The collectors read
+  identity and inventory objects under deliberately minimal scopes; they
+  do not read connector configurations or API permission grants, so data
+  access through SaaS connectors stays invisible (a minimization
+  decision, ADR-0007 §4 — not an accident).
+- **Shadow agents on workstations.** agentspm has no endpoint or network
+  telemetry channel and will not grow one; that signal belongs to
+  EDR/SSE-class products. If local shadow-agent discovery is your first
+  requirement, start there.
+- **Without an attested source, everything is `declared`.** A platform
+  registry is the platform's own statement about itself; agentspm records
+  it with `trust_class: declared`. Only an enforcement point that
+  actually observed the traffic yields `attested` evidence — today the
+  one implemented attested source is the gateway posture feed. If no
+  enforcement point is in the loop, the report is an organized collection
+  of declarations and says so.
 
 ## Deployment model and identity providers — read this before a POC
 
@@ -95,7 +124,34 @@ and no commercial support today. For procurement purposes this is
 *internally supported OSS*: plan your own operational ownership, the same
 way you would for any other tool you self-host.
 
-## Scope vs. microsoft/agent-governance-toolkit
+## How this relates to other tools
+
+<!-- Market facts in this section are as of 2026-11-29. Re-synchronize
+     this table against the verified market map before each release. -->
+
+Agent inventory is rapidly becoming a built-in platform feature; several
+commercial and OSS tools cover adjacent ground. Factually, without
+ranking:
+
+| Tool / layer | What it does | When to use that instead of agentspm |
+|---|---|---|
+| Microsoft Agent 365 (with Defender and Purview) | the platform's own agent registry, inventory and posture control plane, including registry sync from other clouds | you hold the licensing for it and the platform's self-reported registry is acceptable evidence for your audits |
+| Microsoft Entra Agent ID | the identity layer for agents (directory objects with an agent subtype) | not an alternative — it is the substrate agentspm's `entra-agent-id` collector reads; use the admin-center Agents view for ad-hoc browsing |
+| Endpoint / network shadow-agent discovery (Defender, SSE-class products) | finds local agents and MCP servers through endpoint and network telemetry | your first requirement is shadow agents on workstations — agentspm has no endpoint or network channel (see above) |
+| AWS Agent Registry + AgentCore Identity; Google agent registry/identity/gateway stack | platform-native registries and identity for agents on those clouds | your agents live mainly on AWS or Google runtimes (agentspm ships one experimental `gcp-vertex` collector — see CHANGELOG — and no AWS collector today) |
+| Identity-governance suites (Okta ISPM, SailPoint) | agent discovery and risk inside the IGA/ISPM lifecycle you may already run | you want agents governed in the same place as human and service identities |
+| Commercial AI-SPM (Zenity, Wiz, Palo Alto Prisma AIRS) | inventory, posture and runtime protection with vendor support | you need runtime protection, blocking, breadth of coverage and an SLA |
+| OSS: Microsoft Agent Governance Toolkit | lifecycle governance and enforcement toolkit (policy engines, identity, sandboxing, audit) | you need enforcement and lifecycle governance in OSS — see below |
+| OSS scanners (AgentDiscover, Warden, agent-bom, ai-agent-scanner) | discovery, posture scoring and supply-chain scanning CLIs with broader discovery surfaces | you want code/network/Kubernetes/workstation discovery layers or an SBOM-style supply-chain view |
+
+agentspm's narrow job next to all of these: an **independent, read-only
+reading** of the estate with per-attribute provenance (attested vs.
+declared vs. unknown), evaluated by a **pinned, offline-reproducible**
+policy pack, self-hosted with zero infrastructure. A platform registry is
+input to that reading, not a substitute for it — and the reverse also
+holds.
+
+### Scope vs. microsoft/agent-governance-toolkit
 
 The nearest OSS neighbor is the Microsoft Agent Governance Toolkit (MIT) — a
 **broader governance toolkit**, enforcement-first and aimed at governing
@@ -196,6 +252,7 @@ deployment, not of a fresh clone. To scan your own tenant instead of the mock, f
 | [docs/LANGUAGE.md](docs/LANGUAGE.md) | honest-claims rules (lint-enforced) incl. the fail-closed qualification and the synthetic-fixtures claims rule |
 | [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md) | two-stage release gate: quality (binding even privately) and publication |
 | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | schema-change process (ADR now, RFC from publication) |
+| [docs/LAB-VERIFICATION.md](docs/LAB-VERIFICATION.md) | live-tenant verification runbook for the experimental discovery collectors (SPIKE-0001/0002) |
 | [docs/adr/](docs/adr/) | architecture decision records |
 
 ## Repository layout
@@ -223,6 +280,17 @@ uv run pytest            # tests
 uv run ruff check .      # lint
 uv run mypy src/         # types (strict)
 ```
+
+## How this was built
+
+The code in this repository was written by AI agents. The architecture,
+the threat model, the invariants, the acceptance of every change and the
+repeated independent audits are the maintainer's work — and the audit
+findings, including the unpleasant ones, are recorded release by release
+in [CHANGELOG.md](CHANGELOG.md). Treat the authorship as a supply-chain
+fact like any other: the verifiable trust anchors are the test suite, the
+pinned policy pack, the enforced repository invariants and the signed
+releases — read those, not the author line.
 
 ## License
 
