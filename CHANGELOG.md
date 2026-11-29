@@ -9,8 +9,44 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.9] - 2026-11-29
+
+Follow-up completion of the second clean-room audit's high findings: the
+sub-criteria the 0.1.7/0.1.8 fixes deferred (2A2 aging, 2A3 unchanged-scan
+freshness, 2A5 URN binding + report-visible conflicts), plus pytest guards
+for the 2A10/2A11 fixes that shipped without them. No schema change; the
+gateway contract stays 0.2.0.
+
+### Fixed
+- **2A2 (follow-up):** the shadow-observation accumulator now has an explicit,
+  configurable age-out rule (`derive.shadow_agent_max_age_days`, default 90;
+  `0` disables) and a hard cap (`derive.events_observed_max_agents`, default
+  1000). Both are computed from event timestamps in the data — never the wall
+  clock — so repeated scans of an unchanged source keep the same `graph_hash`
+  and shadow list; cap evictions are recorded under
+  `events_observed_truncated` in the report coverage, never silent.
+- **2A3 (follow-up):** a scan that comes back `unchanged` (inventory
+  ETag/304) now refreshes the collector's `collected_at` — the source
+  re-attested the snapshot as current, so freshness no longer rots while the
+  data is verified-fresh. Timestamps stay outside the canonical graph hash.
+- **2A5 (follow-up):** a gitrepo manifest may declare an agent URN only
+  inside the configured namespace(s) (`gitrepo.urn_namespaces`, default = the
+  collector's `org`; `urn_binding: warn|enforce`), and the same URN declared
+  by two different repositories is flagged. Cross-collector conflicts on the
+  same URN attribute are persisted (`urn_attribute_conflicts`) and listed in
+  the report (md section, JSON model, SARIF run properties) instead of being
+  a log line only. The gateway<->git join on same-namespace URN equality is
+  untouched.
+
 ### Added
-- **Google Cloud Vertex AI discovery collector (`gcp-vertex`, EXPERIMENTAL).**
+- **Regression guards for 2A10/2A11** (the 0.1.8 fixes shipped without
+  pytest coverage): cross-origin `nextLink` refusal, the hard pagination cap
+  on the shared Graph pager and the gcp-vertex pageToken loop, and the
+  one-line readable error for a missing database directory.
+- **Google Cloud Vertex AI discovery collector (`gcp-vertex`, EXPERIMENTAL —
+  request-shape tested only, not verified against a live project).**
   Enumerates Vertex AI Agent Engine instances (`reasoningEngines.list`) as
   discovered Agent nodes, surfacing each engine's runtime identity
   (`spec.serviceAccount` / `spec.identityType` — shared service agent vs.
