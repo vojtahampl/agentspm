@@ -43,8 +43,14 @@ import structlog
 log = structlog.get_logger(__name__)
 
 ENV_PSEUDO_KEY_PATH = "AGENTSPM_PSEUDO_KEY_PATH"
+ENV_PSEUDO_MAP_MAX_ENTRIES = "AGENTSPM_PSEUDO_MAP_MAX_ENTRIES"
 PSEUDO_KEY_FILENAME = "pseudonymization.key"
 PSEUDO_MAP_FILENAME = "pseudonym-map.json"
+
+#: cap on pseudonym-map.json entries (audit 2A12): the alias -> value map is
+#: personal data that previously grew without bound across scans. 0 disables
+#: the cap; override via AGENTSPM_PSEUDO_MAP_MAX_ENTRIES.
+PSEUDO_MAP_MAX_ENTRIES_DEFAULT = 10_000
 
 _ALIAS_HEX_LEN = 10
 _KEY_BYTES = 32
@@ -68,6 +74,11 @@ _OBJECT_ID_KEYS = frozenset(
     {"object_id", "objectid", "created_by_id", "createdby_id"}
 )
 #: parent keys under which a generic "id" is a person object id (owner lists).
+#: The same keys also open a *person subtree* (audit 2A12): owner objects in
+#: free-form evidence carry display names and other person attributes under
+#: keys no allowlist can anticipate, so EVERY non-empty string anywhere below
+#: an owner/owners key is pseudonymized. Team ownership belongs under the
+#: non-identity ``team`` key, which stays readable (free-text sweep only).
 _PERSON_ID_PARENTS = frozenset({"owner", "owners"})
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -163,14 +174,35 @@ class Pseudonymizer:
         aliased = EMAIL_RE.sub(lambda match: self.alias(match.group(0), prefix), text)
         return NETBIOS_LOGON_RE.sub(lambda match: self.alias(match.group(0), prefix), aliased)
 
-    def write_mapping(self, directory: Path) -> Path | None:
+    def write_mapping(
+        self, directory: Path, *, max_entries: int | None = None
+    ) -> Path | None:
         """Merge the collected mapping into ``<directory>/pseudonym-map.json``.
 
         The mapping is personal data: it goes only next to the key (the
         evidence store path chosen by the operator) with mode 0600.
+
+        Growth is bounded (audit 2A12): the merged file keeps at most
+        ``max_entries`` pairs (default :data:`PSEUDO_MAP_MAX_ENTRIES_DEFAULT`,
+        overridable via ``AGENTSPM_PSEUDO_MAP_MAX_ENTRIES``; ``0`` disables the
+        cap). When the cap is exceeded, aliases NOT seen by the current run are
+        evicted first (deterministically, in sorted alias order) and the
+        eviction is logged — never silent. Aliases are deterministic HMACs, so
+        an evicted pair reappears the next time the value is observed; the only
+        loss is offline re-identification of aliases no longer being collected.
+        The current run's aliases are never evicted, even above the cap (the
+        map must always cover the report just written) — that overflow is
+        logged too.
         """
         if not self.mapping:
             return None
+        if max_entries is None:
+            raw = os.environ.get(ENV_PSEUDO_MAP_MAX_ENTRIES, "")
+            max_entries = (
+                int(raw)
+                if raw.strip().isdigit()
+                else PSEUDO_MAP_MAX_ENTRIES_DEFAULT
+            )
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / PSEUDO_MAP_FILENAME
         existing: dict[str, str] = {}
@@ -182,6 +214,28 @@ class Pseudonymizer:
             except ValueError:
                 existing = {}
         existing.update(self.mapping)
+        if max_entries > 0 and len(existing) > max_entries:
+            evictable = sorted(set(existing) - set(self.mapping))
+            to_evict = evictable[: max(len(existing) - max_entries, 0)]
+            for alias in to_evict:
+                del existing[alias]
+            if to_evict:
+                log.warning(
+                    "pseudonym_map_evicted",
+                    evicted=len(to_evict),
+                    kept=len(existing),
+                    max_entries=max_entries,
+                    detail="aliases not seen by this run were dropped to honor "
+                    "the cap; they re-appear when the value is observed again",
+                )
+            if len(existing) > max_entries:
+                log.warning(
+                    "pseudonym_map_over_cap",
+                    entries=len(existing),
+                    max_entries=max_entries,
+                    detail="the current run alone exceeds the cap; nothing from "
+                    "this run was dropped (the map must cover the new report)",
+                )
         path.write_text(
             json.dumps(existing, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -193,12 +247,24 @@ class Pseudonymizer:
 # -- structure-aware redaction ----------------------------------------------------
 
 
-def _redact_string(value: str, key: str, parent_key: str, pseudo: Pseudonymizer) -> str:
+def _redact_string(
+    value: str,
+    key: str,
+    parent_key: str,
+    pseudo: Pseudonymizer,
+    *,
+    person_subtree: bool = False,
+) -> str:
     lowered = key.lower()
     if not value:
         # "" is the known-absent convention — keep it (it is not personal data
         # and controls rely on the distinction between "" and null).
         return value
+    if person_subtree:
+        # Inside an owner/owners subtree every value describes a person
+        # (audit 2A12): a nested display name must not survive readable just
+        # because its key is not on the identity-key allowlist.
+        return pseudo.alias(value, "user")
     if lowered in _COMMITTER_KEYS:
         return pseudo.alias(value, "committer")
     if lowered in _OBJECT_ID_KEYS:
@@ -217,18 +283,46 @@ def _redact_string(value: str, key: str, parent_key: str, pseudo: Pseudonymizer)
 
 
 def redact_structure(
-    value: Any, pseudo: Pseudonymizer, *, _key: str = "", _parent: str = ""
+    value: Any,
+    pseudo: Pseudonymizer,
+    *,
+    _key: str = "",
+    _parent: str = "",
+    _person_subtree: bool = False,
 ) -> Any:
-    """Recursively pseudonymize person identifiers in a JSON-shaped structure."""
+    """Recursively pseudonymize person identifiers in a JSON-shaped structure.
+
+    An ``owner``/``owners`` key opens a person subtree: every non-empty string
+    below it is aliased regardless of its key (audit 2A12) — see
+    :data:`_PERSON_ID_PARENTS`.
+    """
     if isinstance(value, Mapping):
         return {
-            str(key): redact_structure(item, pseudo, _key=str(key), _parent=_key)
+            str(key): redact_structure(
+                item,
+                pseudo,
+                _key=str(key),
+                _parent=_key,
+                _person_subtree=_person_subtree
+                or str(key).lower() in _PERSON_ID_PARENTS,
+            )
             for key, item in value.items()
         }
     if isinstance(value, list):
-        return [redact_structure(item, pseudo, _key=_key, _parent=_parent) for item in value]
+        return [
+            redact_structure(
+                item,
+                pseudo,
+                _key=_key,
+                _parent=_parent,
+                _person_subtree=_person_subtree,
+            )
+            for item in value
+        ]
     if isinstance(value, str):
-        return _redact_string(value, _key, _parent, pseudo)
+        return _redact_string(
+            value, _key, _parent, pseudo, person_subtree=_person_subtree
+        )
     return value
 
 
@@ -304,9 +398,11 @@ def configure_logging(level: int = logging.INFO) -> None:
 __all__ = [
     "EMAIL_RE",
     "ENV_PSEUDO_KEY_PATH",
+    "ENV_PSEUDO_MAP_MAX_ENTRIES",
     "NETBIOS_LOGON_RE",
     "PSEUDO_KEY_FILENAME",
     "PSEUDO_MAP_FILENAME",
+    "PSEUDO_MAP_MAX_ENTRIES_DEFAULT",
     "Pseudonymizer",
     "RedactionError",
     "assert_no_personal_identifiers",

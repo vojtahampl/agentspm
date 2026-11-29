@@ -174,6 +174,48 @@ def test_state_is_persisted_and_handed_back(store: GraphStore) -> None:
     assert second.seen_state == [{"cursor": "c-1"}]
 
 
+def test_2a12_state_is_not_persisted_when_the_merge_fails(
+    store: GraphStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """State saved before a failing merge would skip data forever (audit 2A12).
+
+    A crash between the state write and the merge used to leave the new
+    ETag/cursor in meta while the batch never landed: the next scan would
+    resume past documents the store never saw. State must land only after
+    the merge did.
+    """
+
+    def exploding_merge(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("synthetic merge crash")
+
+    monkeypatch.setattr(agentspm.collectors, "merge_batch", exploding_merge)
+    doc = _doc("agentspm:tool:contoso:atomicity-probe", "atomic")
+    collector = StubCollector(
+        "atomic",
+        CollectResult(
+            collector="atomic", documents=(doc,), state={"etag": "e-2"}
+        ),
+    )
+    with pytest.raises(RuntimeError, match="synthetic merge crash"):
+        run_collectors(store, [collector])
+    assert store.get_meta_json(STATE_META_PREFIX + "atomic") is None
+
+
+def test_2a12_unchanged_result_still_persists_state(store: GraphStore) -> None:
+    """Moving the state write behind the merge must not drop it on 304 paths."""
+    collector = StubCollector(
+        "statey-304",
+        CollectResult(
+            collector="statey-304",
+            documents=(),
+            unchanged=True,
+            state={"etag": "e-304"},
+        ),
+    )
+    run_collectors(store, [collector])
+    assert store.get_meta_json(STATE_META_PREFIX + "statey-304") == {"etag": "e-304"}
+
+
 def test_registry_knows_every_shipped_collector() -> None:
     registry = collector_registry()
     assert {

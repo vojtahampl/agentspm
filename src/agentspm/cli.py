@@ -27,7 +27,6 @@ import json
 import os
 import subprocess
 import tarfile
-import tempfile
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
@@ -535,18 +534,40 @@ def export(
     target.parent.mkdir(parents=True, exist_ok=True)
     if evidence_store is not None and _is_within(target, evidence_store):
         target.parent.chmod(0o700)
-    with tempfile.TemporaryDirectory(prefix="agentspm-export-") as tmp:
-        tar_path = Path(tmp) / "snapshot.tar"
-        with tarfile.open(tar_path, "w") as archive:
-            for source, arcname in members:
-                archive.add(source, arcname=arcname)
-        argv = [str(age_path)]
-        for recipient in recipients:
-            argv += ["-r", recipient]
-        argv += ["-o", str(target), str(tar_path)]
-        completed = subprocess.run(argv, capture_output=True, text=True)  # no shell
-        if completed.returncode != 0:
-            raise _fail(f"age encryption failed: {completed.stderr.strip()}")
+    # audit 2A12: the snapshot tar is streamed straight into `age` via a pipe —
+    # the plaintext never touches the disk, so a hard-killed process cannot
+    # leave an unencrypted copy of the database behind.
+    argv = [str(age_path)]
+    for recipient in recipients:
+        argv += ["-r", recipient]
+    argv += ["-o", str(target)]
+    proc = subprocess.Popen(  # no shell; plaintext goes through stdin only
+        argv, stdin=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    stdin, stderr_pipe = proc.stdin, proc.stderr
+    if stdin is None or stderr_pipe is None:  # pragma: no cover — PIPE guarantees
+        proc.kill()
+        proc.wait()
+        raise _fail("age process pipes unavailable")
+    try:
+        try:
+            with tarfile.open(mode="w|", fileobj=stdin) as archive:
+                for source, arcname in members:
+                    archive.add(source, arcname=arcname)
+        finally:
+            with contextlib.suppress(OSError):
+                stdin.close()
+    except BrokenPipeError:
+        pass  # age exited early; the exit code below carries the reason
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        target.unlink(missing_ok=True)  # never leave half-written ciphertext
+        raise
+    stderr_text = stderr_pipe.read().decode("utf-8", "replace")
+    if proc.wait() != 0:
+        target.unlink(missing_ok=True)  # never leave half-written ciphertext
+        raise _fail(f"age encryption failed: {stderr_text.strip()}")
     target.chmod(0o600)
     typer.echo(
         f"export written: {target} ({len(members)} file(s), "

@@ -371,6 +371,105 @@ def test_export_with_two_recipients_roundtrips(tmp_path: Path) -> None:
     assert f"db/{db_path.name}" in names
 
 
+def _fake_age(tmp_path: Path, script_body: str) -> Path:
+    """A stand-in `age` binary wired in via AGENTSPM_AGE_PATH."""
+    path = tmp_path / "fake-age"
+    path.write_text("#!/bin/sh\n" + script_body, encoding="utf-8")
+    path.chmod(0o700)
+    return path
+
+
+def test_2a12_export_pipes_the_plaintext_and_passes_no_input_file(
+    tmp_path: Path,
+) -> None:
+    """The plaintext tar must reach age via stdin only (audit 2A12).
+
+    The fake age refuses any positional input-file argument — the pre-fix
+    implementation handed it a plaintext snapshot.tar path and would fail
+    this test — and copies stdin to the -o target, so the output being a
+    readable tar proves the stream carried the whole snapshot.
+    """
+    env = _base_env(tmp_path)
+    db_path = Path(env["AGENTSPM_DB"])
+    _seed_store(db_path, [_finding_with_email()])
+    env["AGENTSPM_AGE_PATH"] = str(
+        _fake_age(
+            tmp_path,
+            'out=""\n'
+            "while [ $# -gt 0 ]; do\n"
+            '  case "$1" in\n'
+            '    -r) shift 2 ;;\n'
+            '    -o) out="$2"; shift 2 ;;\n'
+            '    *) echo "unexpected positional argument: $1" >&2; exit 64 ;;\n'
+            "  esac\n"
+            "done\n"
+            'cat > "$out"\n',
+        )
+    )
+    out = tmp_path / "snapshot.tar.age"
+    result = _invoke(
+        [
+            "export",
+            "--encrypt",
+            "age:age1syntheticone",
+            "--encrypt",
+            "age:age1synthetictwo",
+            "--out",
+            str(out),
+        ],
+        env,
+    )
+    assert result.exit_code == 0, result.output
+    with tarfile.open(out) as archive:
+        assert f"db/{db_path.name}" in archive.getnames()
+    assert (out.stat().st_mode & 0o777) == 0o600
+
+
+def test_2a12_export_failure_leaves_no_partial_output_and_no_plaintext(
+    tmp_path: Path,
+) -> None:
+    """A failing encryption leaves neither ciphertext nor a plaintext tar."""
+    env = _base_env(tmp_path)
+    _seed_store(Path(env["AGENTSPM_DB"]), [_finding_with_email()])
+    env["AGENTSPM_AGE_PATH"] = str(
+        _fake_age(
+            tmp_path,
+            'out=""\n'
+            "while [ $# -gt 0 ]; do\n"
+            '  case "$1" in\n'
+            '    -o) out="$2"; shift 2 ;;\n'
+            "    *) shift ;;\n"
+            "  esac\n"
+            "done\n"
+            'head -c 16 > "$out"\n'  # partial ciphertext, then die
+            'echo "synthetic age failure" >&2\n'
+            "exit 1\n",
+        )
+    )
+    out = tmp_path / "broken.tar.age"
+    result = _invoke(
+        [
+            "export",
+            "--encrypt",
+            "age:age1syntheticone",
+            "--encrypt",
+            "age:age1synthetictwo",
+            "--out",
+            str(out),
+        ],
+        env,
+    )
+    assert result.exit_code == 1
+    assert "synthetic age failure" in _all_output(result)
+    assert not out.exists(), "partial ciphertext must be removed"
+    stray_tars = [
+        path
+        for path in tmp_path.rglob("*.tar")
+        if path.is_file()
+    ]
+    assert stray_tars == [], f"plaintext tar left on disk: {stray_tars}"
+
+
 # -- doctor -----------------------------------------------------------------------
 
 

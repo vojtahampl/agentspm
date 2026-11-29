@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from agentspm.report.redact import (
+    ENV_PSEUDO_MAP_MAX_ENTRIES,
     PSEUDO_MAP_FILENAME,
     Pseudonymizer,
     RedactionError,
@@ -170,6 +171,90 @@ def test_empty_mapping_writes_nothing(tmp_path: Path) -> None:
     pseudo = Pseudonymizer(b"k" * 32)
     assert pseudo.write_mapping(tmp_path) is None
     assert not (tmp_path / PSEUDO_MAP_FILENAME).exists()
+
+
+def test_2a12_owner_subtree_aliases_every_string_team_key_stays_readable() -> None:
+    """The redacted profile carries no identifier via the owner path (2A12).
+
+    A nested owner object in free-form evidence carries person attributes
+    under keys no allowlist anticipates (displayName here): everything below
+    ``owner``/``owners`` is aliased. Team ownership belongs under ``team``,
+    which stays readable — a team name is not personal data.
+    """
+    pseudo = Pseudonymizer(b"k" * 32)
+    redacted = redact_structure(
+        {
+            "owner": {"id": SYNTHETIC_OBJECT_ID, "displayName": "Jan Novak"},
+            "x-ms-entra": {"owners": [{"displayName": "Jana Nova"}]},
+            "team": "platform-team",
+        },
+        pseudo,
+    )
+    assert redacted["owner"]["displayName"].startswith("user-")
+    assert redacted["owner"]["id"].startswith("user-")
+    assert redacted["x-ms-entra"]["owners"][0]["displayName"].startswith("user-")
+    assert "Jan Novak" not in json.dumps(redacted)
+    assert "Jana Nova" not in json.dumps(redacted)
+    assert redacted["team"] == "platform-team"
+
+
+def test_2a12_team_name_under_owner_key_is_aliased_not_readable() -> None:
+    """A team name placed under the identity key still gets aliased (fail-closed):
+    the reader cannot tell a team string from a person name, so the readable
+    channel for team ownership is the ``team`` key, never ``owner``."""
+    pseudo = Pseudonymizer(b"k" * 32)
+    redacted = redact_structure({"owner": "team-claims"}, pseudo)
+    assert redacted["owner"].startswith("user-")
+
+
+def test_2a12_mapping_cap_evicts_only_aliases_not_seen_by_this_run(
+    tmp_path: Path,
+) -> None:
+    """The map is bounded (audit 2A12): old aliases go first, never this run's."""
+    first = Pseudonymizer(b"k" * 32)
+    for index in range(4):
+        first.alias(f"user{index}@example.com")
+    first.write_mapping(tmp_path)
+
+    second = Pseudonymizer(b"k" * 32)
+    kept_alias = second.alias("fresh.person@example.net")
+    path = second.write_mapping(tmp_path, max_entries=3)
+    assert path is not None
+    merged = json.loads(path.read_text(encoding="utf-8"))
+    assert len(merged) == 3
+    assert merged[kept_alias] == "fresh.person@example.net"
+    # Deterministic eviction: sorted alias order over the not-seen-this-run set.
+    survivors = set(merged) - {kept_alias}
+    evictable = sorted(set(first.mapping))
+    assert survivors == set(evictable[2:])
+
+
+def test_2a12_mapping_cap_never_drops_the_current_run(tmp_path: Path) -> None:
+    pseudo = Pseudonymizer(b"k" * 32)
+    aliases = [pseudo.alias(f"person{index}@example.com") for index in range(5)]
+    path = pseudo.write_mapping(tmp_path, max_entries=2)
+    assert path is not None
+    merged = json.loads(path.read_text(encoding="utf-8"))
+    # Over the cap, but the map must still cover the report just written.
+    assert set(merged) == set(aliases)
+
+
+def test_2a12_mapping_cap_zero_disables_and_env_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = Pseudonymizer(b"k" * 32)
+    for index in range(4):
+        first.alias(f"user{index}@example.com")
+    first.write_mapping(tmp_path, max_entries=0)  # 0 = unbounded
+    merged = json.loads((tmp_path / PSEUDO_MAP_FILENAME).read_text(encoding="utf-8"))
+    assert len(merged) == 4
+
+    monkeypatch.setenv(ENV_PSEUDO_MAP_MAX_ENTRIES, "2")
+    second = Pseudonymizer(b"k" * 32)
+    second.alias("fresh.person@example.net")
+    second.write_mapping(tmp_path)  # cap resolved from the environment
+    merged = json.loads((tmp_path / PSEUDO_MAP_FILENAME).read_text(encoding="utf-8"))
+    assert len(merged) == 2
 
 
 def test_resolve_key_path_env_override_and_evidence_default(tmp_path: Path) -> None:

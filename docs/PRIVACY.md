@@ -167,6 +167,13 @@ evidence store (file mode 0600, encrypted volume recommended), are never
 exported, never committed, and are covered by the raw retention tier. Treat
 a leak of the key+mapping as a personal-data incident (section 11).
 
+The mapping file is **bounded** (data-minimization, art. 5(1)(c)): it keeps at
+most 10 000 alias→value pairs (`AGENTSPM_PSEUDO_MAP_MAX_ENTRIES`; `0` disables
+the cap). Above the cap, aliases not seen by the current scan are evicted
+first and the eviction is logged; aliases are deterministic, so a pair
+reappears whenever the value is observed again. The current scan's aliases are
+never evicted — the map always covers the report just written.
+
 ## 9. Record of processing activities — art. 30 template
 
 Copy into the organization's processing register and adapt:
