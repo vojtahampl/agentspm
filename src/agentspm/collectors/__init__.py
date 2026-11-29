@@ -116,7 +116,10 @@ def run_collectors(
       attested nothing changed, e.g. inventory ETag/304); when the result
       carries ``verified_at``, the collector's stored ``collected_at`` is
       refreshed first — unchanged means fresh, not stale (audit 2A3);
-    * collector ``state`` is persisted in ``meta`` and handed back next run.
+    * collector ``state`` is persisted in ``meta`` and handed back next run —
+      but only AFTER the batch landed in the store (audit 2A12): state saved
+      before a failing merge would make the next scan resume (ETag / ``since``
+      / event tail) past data that never reached the store.
     """
     outcomes: list[RunOutcome] = []
     for collector in collectors:
@@ -142,8 +145,6 @@ def run_collectors(
                 )
             )
             continue
-        if result.state is not None:
-            store.set_meta_json(STATE_META_PREFIX + collector.name, dict(result.state))
         if result.unchanged:
             log.info("collector_unchanged", collector=collector.name)
             # audit 2A3: an unchanged source re-attested its snapshot as current
@@ -153,6 +154,10 @@ def run_collectors(
                 collector.name, result.verified_at
             ):
                 rebuild_assets(store)
+            if result.state is not None:
+                store.set_meta_json(
+                    STATE_META_PREFIX + collector.name, dict(result.state)
+                )
             outcomes.append(
                 RunOutcome(
                     collector=collector.name,
@@ -171,6 +176,9 @@ def run_collectors(
                 reason=result.reason,
             ),
         )
+        # audit 2A12: state only after the merge above succeeded (atomicity).
+        if result.state is not None:
+            store.set_meta_json(STATE_META_PREFIX + collector.name, dict(result.state))
         outcomes.append(
             RunOutcome(
                 collector=collector.name,
