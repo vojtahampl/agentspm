@@ -1,0 +1,6 @@
+subject_id,urn_type,plane,trust_classes,pass,fail,unknown,controls
+agentspm:agent:contoso-lab:aid-agent-e-id,agent,entra-agent-id (discovered),declared,0,0,9,DATA-001=unknown; DATA-002=unknown; EGRESS-001=unknown; EGRESS-002=unknown; ID-001=unknown; ID-002=unknown; INV-001=unknown; INV-002=unknown; INV-003=unknown
+agentspm:agent:contoso-lab:aid-agent-f-id,agent,entra-agent-id (discovered),declared,0,0,9,DATA-001=unknown; DATA-002=unknown; EGRESS-001=unknown; EGRESS-002=unknown; ID-001=unknown; ID-002=unknown; INV-001=unknown; INV-002=unknown; INV-003=unknown
+agentspm:agent:contoso-lab:pp-lab-env-agent-f,agent,power-platform (discovered),declared,0,0,9,DATA-001=unknown; DATA-002=unknown; EGRESS-001=unknown; EGRESS-002=unknown; ID-001=unknown; ID-002=unknown; INV-001=unknown; INV-002=unknown; INV-003=unknown
+agentspm:agent:contoso-lab:pp-lab-env-agent-a,agent,power-platform (discovered),declared,0,0,9,DATA-001=unknown; DATA-002=unknown; EGRESS-001=unknown; EGRESS-002=unknown; ID-001=unknown; ID-002=unknown; INV-001=unknown; INV-002=unknown; INV-003=unknown
+agentspm:agent:contoso-lab:pp-lab-env-agent-b,agent,power-platform (discovered),declared,0,0,9,DATA-001=unknown; DATA-002=unknown; EGRESS-001=unknown; EGRESS-002=unknown; ID-001=unknown; ID-002=unknown; INV-001=unknown; INV-002=unknown; INV-003=unknown
