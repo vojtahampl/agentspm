@@ -25,12 +25,13 @@ Key observations from this run (full write-up lives outside the repo):
 - The pipeline produced a real asset graph of five agent nodes across the two
   planes. Every control returned **`unknown`** for the discovered nodes — the
   correct polarity: a discovered node never on its own yields pass or fail.
-- A **standard-harness Copilot Studio agent receives its Entra Agent ID only at
-  first publish, not at creation** as the documentation states. The unpublished
-  agents appear in the inventory plane (Dataverse `bot` row / `pp-` node) but
-  have no identity; the published ones have both. Verified via Microsoft Graph
-  (v1.0 and beta) and the Entra portal, corroborated by the Dataverse
-  `publishedon` field.
+- The Copilot Studio agents here run on the **Microsoft Copilot harness**
+  (confirmed via the Power Platform admin centre's Harness column), which is
+  provisioned an Entra Agent ID **at first publish** — exactly as Microsoft
+  documents for that harness. The unpublished agents appear in the inventory
+  plane (Dataverse `bot` row / `pp-` node) but have no agent identity object;
+  the published ones have both. Verified via Microsoft Graph (v1.0 and beta)
+  and the Entra portal, corroborated by the Dataverse `publishedon` field.
 
 ## What this run does **not** establish
 
