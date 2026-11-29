@@ -136,6 +136,10 @@ def test_etag_304_yields_unchanged_and_snapshot_stays(
     assert second.state[STATE_INVENTORY_ETAG] == first.state[STATE_INVENTORY_ETAG]
     # unchanged means: merge is skipped, the previous snapshot stays current
     assert {row.id for row in store.list_asset_rows()} == assets_before
+    # audit 2A3: the 304 re-attested the snapshot as current — the collector
+    # reports WHEN, so the runner can refresh collected_at (fresh, not stale).
+    assert second.verified_at is not None
+    assert second.verified_at.endswith("Z") and "T" in second.verified_at
 
 
 def test_attested_trust_class_survives_merge(
