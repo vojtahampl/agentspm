@@ -9,7 +9,34 @@ in this file — release notes are written before the tag, not after.
 
 ## [Unreleased]
 
-Nothing yet.
+Closes 2A12, the last open finding of the second clean-room audit (four
+minor hardening items), and re-synchronizes the README market section with
+the sources as verified on 2026-11-29.
+
+### Fixed
+- **2A12 — state-before-merge atomicity:** collector state (ETag / `since` /
+  event tail) is persisted only after its batch landed in the store; a crash
+  inside the merge no longer leaves a cursor pointing past data the store
+  never saw.
+- **2A12 — export plaintext:** the export tar is streamed straight into
+  `age` via a pipe — the plaintext snapshot never touches the disk, and a
+  failed encryption removes the partial ciphertext instead of leaving it.
+- **2A12 — pseudonym map growth:** `pseudonym-map.json` is bounded (10 000
+  entries by default, `AGENTSPM_PSEUDO_MAP_MAX_ENTRIES`, `0` disables);
+  aliases not seen by the current run are evicted first and every eviction
+  is logged — the current run's aliases are never dropped. Documented in
+  PRIVACY.md §8.
+- **2A12 — owner subtree redaction:** every non-empty string below an
+  `owner`/`owners` key is pseudonymized at any depth (nested owner objects
+  in evidence carried readable display names); team ownership stays
+  readable under the non-identity `team` key.
+
+### Documentation
+- README: the connector blind-spot claim is now stated with its precise
+  boundary (published Copilot Studio agents do carry first-party connector
+  scopes on their Entra identity; custom connectors, MCP servers and REST
+  tools never appear there) and the OSS table links agent-bom's canonical
+  repository (`koda-ai-studio/agent-bom`).
 
 ## [0.1.9] - 2026-11-29
 

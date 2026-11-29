@@ -63,8 +63,13 @@ The boundary of every claim in this README:
 - **What data an agent reaches through connectors.** The collectors read
   identity and inventory objects under deliberately minimal scopes; they
   do not read connector configurations or API permission grants, so data
-  access through SaaS connectors stays invisible (a minimization
-  decision, ADR-0007 §4 — not an accident).
+  access through SaaS connectors stays invisible to agentspm (a
+  minimization decision, ADR-0007 §4 — not an accident). Note the
+  boundary precisely: after publication, Copilot Studio does write
+  first-party connector scopes onto the agent's Entra identity, readable
+  in the admin center — but only for first-party/certified connectors;
+  custom connectors, MCP servers and REST tools never appear there, and
+  unpublished agents carry no scopes at all.
 - **Shadow agents on workstations.** agentspm has no endpoint or network
   telemetry channel and will not grow one; that signal belongs to
   EDR/SSE-class products. If local shadow-agent discovery is your first
@@ -142,7 +147,7 @@ ranking:
 | Identity-governance suites (Okta ISPM, SailPoint) | agent discovery and risk inside the IGA/ISPM lifecycle you may already run | you want agents governed in the same place as human and service identities |
 | Commercial AI-SPM (Zenity, Wiz, Palo Alto Prisma AIRS) | inventory, posture and runtime protection with vendor support | you need runtime protection, blocking, breadth of coverage and an SLA |
 | OSS: Microsoft Agent Governance Toolkit | lifecycle governance and enforcement toolkit (policy engines, identity, sandboxing, audit) | you need enforcement and lifecycle governance in OSS — see below |
-| OSS scanners (AgentDiscover, Warden, agent-bom, ai-agent-scanner) | discovery, posture scoring and supply-chain scanning CLIs with broader discovery surfaces | you want code/network/Kubernetes/workstation discovery layers or an SBOM-style supply-chain view |
+| OSS scanners (AgentDiscover, Warden, [agent-bom](https://github.com/koda-ai-studio/agent-bom), ai-agent-scanner) | discovery, posture scoring and supply-chain scanning CLIs with broader discovery surfaces | you want code/network/Kubernetes/workstation discovery layers or an SBOM-style supply-chain view |
 
 agentspm's narrow job next to all of these: an **independent, read-only
 reading** of the estate with per-attribute provenance (attested vs.
