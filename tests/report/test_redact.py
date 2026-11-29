@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from agentspm.report.redact import (
+    ENV_PSEUDO_MAP_MAX_ENTRIES,
     PSEUDO_MAP_FILENAME,
     Pseudonymizer,
     RedactionError,
@@ -170,6 +171,56 @@ def test_empty_mapping_writes_nothing(tmp_path: Path) -> None:
     pseudo = Pseudonymizer(b"k" * 32)
     assert pseudo.write_mapping(tmp_path) is None
     assert not (tmp_path / PSEUDO_MAP_FILENAME).exists()
+
+
+def test_2a12_mapping_cap_evicts_only_aliases_not_seen_by_this_run(
+    tmp_path: Path,
+) -> None:
+    """The map is bounded (audit 2A12): old aliases go first, never this run's."""
+    first = Pseudonymizer(b"k" * 32)
+    for index in range(4):
+        first.alias(f"user{index}@example.com")
+    first.write_mapping(tmp_path)
+
+    second = Pseudonymizer(b"k" * 32)
+    kept_alias = second.alias("fresh.person@example.net")
+    path = second.write_mapping(tmp_path, max_entries=3)
+    assert path is not None
+    merged = json.loads(path.read_text(encoding="utf-8"))
+    assert len(merged) == 3
+    assert merged[kept_alias] == "fresh.person@example.net"
+    # Deterministic eviction: sorted alias order over the not-seen-this-run set.
+    survivors = set(merged) - {kept_alias}
+    evictable = sorted(set(first.mapping))
+    assert survivors == set(evictable[2:])
+
+
+def test_2a12_mapping_cap_never_drops_the_current_run(tmp_path: Path) -> None:
+    pseudo = Pseudonymizer(b"k" * 32)
+    aliases = [pseudo.alias(f"person{index}@example.com") for index in range(5)]
+    path = pseudo.write_mapping(tmp_path, max_entries=2)
+    assert path is not None
+    merged = json.loads(path.read_text(encoding="utf-8"))
+    # Over the cap, but the map must still cover the report just written.
+    assert set(merged) == set(aliases)
+
+
+def test_2a12_mapping_cap_zero_disables_and_env_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = Pseudonymizer(b"k" * 32)
+    for index in range(4):
+        first.alias(f"user{index}@example.com")
+    first.write_mapping(tmp_path, max_entries=0)  # 0 = unbounded
+    merged = json.loads((tmp_path / PSEUDO_MAP_FILENAME).read_text(encoding="utf-8"))
+    assert len(merged) == 4
+
+    monkeypatch.setenv(ENV_PSEUDO_MAP_MAX_ENTRIES, "2")
+    second = Pseudonymizer(b"k" * 32)
+    second.alias("fresh.person@example.net")
+    second.write_mapping(tmp_path)  # cap resolved from the environment
+    merged = json.loads((tmp_path / PSEUDO_MAP_FILENAME).read_text(encoding="utf-8"))
+    assert len(merged) == 2
 
 
 def test_resolve_key_path_env_override_and_evidence_default(tmp_path: Path) -> None:

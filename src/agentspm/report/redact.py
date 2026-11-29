@@ -43,8 +43,14 @@ import structlog
 log = structlog.get_logger(__name__)
 
 ENV_PSEUDO_KEY_PATH = "AGENTSPM_PSEUDO_KEY_PATH"
+ENV_PSEUDO_MAP_MAX_ENTRIES = "AGENTSPM_PSEUDO_MAP_MAX_ENTRIES"
 PSEUDO_KEY_FILENAME = "pseudonymization.key"
 PSEUDO_MAP_FILENAME = "pseudonym-map.json"
+
+#: cap on pseudonym-map.json entries (audit 2A12): the alias -> value map is
+#: personal data that previously grew without bound across scans. 0 disables
+#: the cap; override via AGENTSPM_PSEUDO_MAP_MAX_ENTRIES.
+PSEUDO_MAP_MAX_ENTRIES_DEFAULT = 10_000
 
 _ALIAS_HEX_LEN = 10
 _KEY_BYTES = 32
@@ -163,14 +169,35 @@ class Pseudonymizer:
         aliased = EMAIL_RE.sub(lambda match: self.alias(match.group(0), prefix), text)
         return NETBIOS_LOGON_RE.sub(lambda match: self.alias(match.group(0), prefix), aliased)
 
-    def write_mapping(self, directory: Path) -> Path | None:
+    def write_mapping(
+        self, directory: Path, *, max_entries: int | None = None
+    ) -> Path | None:
         """Merge the collected mapping into ``<directory>/pseudonym-map.json``.
 
         The mapping is personal data: it goes only next to the key (the
         evidence store path chosen by the operator) with mode 0600.
+
+        Growth is bounded (audit 2A12): the merged file keeps at most
+        ``max_entries`` pairs (default :data:`PSEUDO_MAP_MAX_ENTRIES_DEFAULT`,
+        overridable via ``AGENTSPM_PSEUDO_MAP_MAX_ENTRIES``; ``0`` disables the
+        cap). When the cap is exceeded, aliases NOT seen by the current run are
+        evicted first (deterministically, in sorted alias order) and the
+        eviction is logged — never silent. Aliases are deterministic HMACs, so
+        an evicted pair reappears the next time the value is observed; the only
+        loss is offline re-identification of aliases no longer being collected.
+        The current run's aliases are never evicted, even above the cap (the
+        map must always cover the report just written) — that overflow is
+        logged too.
         """
         if not self.mapping:
             return None
+        if max_entries is None:
+            raw = os.environ.get(ENV_PSEUDO_MAP_MAX_ENTRIES, "")
+            max_entries = (
+                int(raw)
+                if raw.strip().isdigit()
+                else PSEUDO_MAP_MAX_ENTRIES_DEFAULT
+            )
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / PSEUDO_MAP_FILENAME
         existing: dict[str, str] = {}
@@ -182,6 +209,28 @@ class Pseudonymizer:
             except ValueError:
                 existing = {}
         existing.update(self.mapping)
+        if max_entries > 0 and len(existing) > max_entries:
+            evictable = sorted(set(existing) - set(self.mapping))
+            to_evict = evictable[: max(len(existing) - max_entries, 0)]
+            for alias in to_evict:
+                del existing[alias]
+            if to_evict:
+                log.warning(
+                    "pseudonym_map_evicted",
+                    evicted=len(to_evict),
+                    kept=len(existing),
+                    max_entries=max_entries,
+                    detail="aliases not seen by this run were dropped to honor "
+                    "the cap; they re-appear when the value is observed again",
+                )
+            if len(existing) > max_entries:
+                log.warning(
+                    "pseudonym_map_over_cap",
+                    entries=len(existing),
+                    max_entries=max_entries,
+                    detail="the current run alone exceeds the cap; nothing from "
+                    "this run was dropped (the map must cover the new report)",
+                )
         path.write_text(
             json.dumps(existing, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -304,9 +353,11 @@ def configure_logging(level: int = logging.INFO) -> None:
 __all__ = [
     "EMAIL_RE",
     "ENV_PSEUDO_KEY_PATH",
+    "ENV_PSEUDO_MAP_MAX_ENTRIES",
     "NETBIOS_LOGON_RE",
     "PSEUDO_KEY_FILENAME",
     "PSEUDO_MAP_FILENAME",
+    "PSEUDO_MAP_MAX_ENTRIES_DEFAULT",
     "Pseudonymizer",
     "RedactionError",
     "assert_no_personal_identifiers",
