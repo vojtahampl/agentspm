@@ -1,7 +1,13 @@
 # Lab verification runbook — entra-agent-id and power-platform collectors
 
-- Status: prepared, NOT yet executed (the collectors stay **EXPERIMENTAL**
-  until this runbook has been run against a live test tenant)
+- Status: first live run executed 2026-11-29. **Correction from that run:** the
+  Copilot Studio agents created below came up on the **Microsoft Copilot
+  harness**, not the standard harness (verified via the Power Platform admin
+  centre's Harness column). On that harness the Entra Agent ID is provisioned at
+  first publish, exactly as Microsoft documents — so the "standard harness /
+  provisioned at creation" expectations for agent A in the matrix below were the
+  wrong assumption going in. To exercise the standard harness, create the agent
+  via the rule-based "Standard" tile (switch experiences), not the default one.
 - Executes: SPIKE-0001 (Entra Agent ID read surface) and SPIKE-0002
   (Power Platform read surface)
 - Date prepared: 2026-11-29
