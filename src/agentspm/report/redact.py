@@ -74,6 +74,11 @@ _OBJECT_ID_KEYS = frozenset(
     {"object_id", "objectid", "created_by_id", "createdby_id"}
 )
 #: parent keys under which a generic "id" is a person object id (owner lists).
+#: The same keys also open a *person subtree* (audit 2A12): owner objects in
+#: free-form evidence carry display names and other person attributes under
+#: keys no allowlist can anticipate, so EVERY non-empty string anywhere below
+#: an owner/owners key is pseudonymized. Team ownership belongs under the
+#: non-identity ``team`` key, which stays readable (free-text sweep only).
 _PERSON_ID_PARENTS = frozenset({"owner", "owners"})
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -242,12 +247,24 @@ class Pseudonymizer:
 # -- structure-aware redaction ----------------------------------------------------
 
 
-def _redact_string(value: str, key: str, parent_key: str, pseudo: Pseudonymizer) -> str:
+def _redact_string(
+    value: str,
+    key: str,
+    parent_key: str,
+    pseudo: Pseudonymizer,
+    *,
+    person_subtree: bool = False,
+) -> str:
     lowered = key.lower()
     if not value:
         # "" is the known-absent convention — keep it (it is not personal data
         # and controls rely on the distinction between "" and null).
         return value
+    if person_subtree:
+        # Inside an owner/owners subtree every value describes a person
+        # (audit 2A12): a nested display name must not survive readable just
+        # because its key is not on the identity-key allowlist.
+        return pseudo.alias(value, "user")
     if lowered in _COMMITTER_KEYS:
         return pseudo.alias(value, "committer")
     if lowered in _OBJECT_ID_KEYS:
@@ -266,18 +283,46 @@ def _redact_string(value: str, key: str, parent_key: str, pseudo: Pseudonymizer)
 
 
 def redact_structure(
-    value: Any, pseudo: Pseudonymizer, *, _key: str = "", _parent: str = ""
+    value: Any,
+    pseudo: Pseudonymizer,
+    *,
+    _key: str = "",
+    _parent: str = "",
+    _person_subtree: bool = False,
 ) -> Any:
-    """Recursively pseudonymize person identifiers in a JSON-shaped structure."""
+    """Recursively pseudonymize person identifiers in a JSON-shaped structure.
+
+    An ``owner``/``owners`` key opens a person subtree: every non-empty string
+    below it is aliased regardless of its key (audit 2A12) — see
+    :data:`_PERSON_ID_PARENTS`.
+    """
     if isinstance(value, Mapping):
         return {
-            str(key): redact_structure(item, pseudo, _key=str(key), _parent=_key)
+            str(key): redact_structure(
+                item,
+                pseudo,
+                _key=str(key),
+                _parent=_key,
+                _person_subtree=_person_subtree
+                or str(key).lower() in _PERSON_ID_PARENTS,
+            )
             for key, item in value.items()
         }
     if isinstance(value, list):
-        return [redact_structure(item, pseudo, _key=_key, _parent=_parent) for item in value]
+        return [
+            redact_structure(
+                item,
+                pseudo,
+                _key=_key,
+                _parent=_parent,
+                _person_subtree=_person_subtree,
+            )
+            for item in value
+        ]
     if isinstance(value, str):
-        return _redact_string(value, _key, _parent, pseudo)
+        return _redact_string(
+            value, _key, _parent, pseudo, person_subtree=_person_subtree
+        )
     return value
 
 

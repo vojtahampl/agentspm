@@ -173,6 +173,40 @@ def test_empty_mapping_writes_nothing(tmp_path: Path) -> None:
     assert not (tmp_path / PSEUDO_MAP_FILENAME).exists()
 
 
+def test_2a12_owner_subtree_aliases_every_string_team_key_stays_readable() -> None:
+    """The redacted profile carries no identifier via the owner path (2A12).
+
+    A nested owner object in free-form evidence carries person attributes
+    under keys no allowlist anticipates (displayName here): everything below
+    ``owner``/``owners`` is aliased. Team ownership belongs under ``team``,
+    which stays readable — a team name is not personal data.
+    """
+    pseudo = Pseudonymizer(b"k" * 32)
+    redacted = redact_structure(
+        {
+            "owner": {"id": SYNTHETIC_OBJECT_ID, "displayName": "Jan Novak"},
+            "x-ms-entra": {"owners": [{"displayName": "Jana Nova"}]},
+            "team": "platform-team",
+        },
+        pseudo,
+    )
+    assert redacted["owner"]["displayName"].startswith("user-")
+    assert redacted["owner"]["id"].startswith("user-")
+    assert redacted["x-ms-entra"]["owners"][0]["displayName"].startswith("user-")
+    assert "Jan Novak" not in json.dumps(redacted)
+    assert "Jana Nova" not in json.dumps(redacted)
+    assert redacted["team"] == "platform-team"
+
+
+def test_2a12_team_name_under_owner_key_is_aliased_not_readable() -> None:
+    """A team name placed under the identity key still gets aliased (fail-closed):
+    the reader cannot tell a team string from a person name, so the readable
+    channel for team ownership is the ``team`` key, never ``owner``."""
+    pseudo = Pseudonymizer(b"k" * 32)
+    redacted = redact_structure({"owner": "team-claims"}, pseudo)
+    assert redacted["owner"].startswith("user-")
+
+
 def test_2a12_mapping_cap_evicts_only_aliases_not_seen_by_this_run(
     tmp_path: Path,
 ) -> None:
