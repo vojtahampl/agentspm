@@ -63,6 +63,24 @@ def test_subdomains_of_allowed_domains_pass() -> None:
     assert SCAN.scan_text(text, "ok.yaml") == []
 
 
+def test_exact_allowed_suffix_reference_passes() -> None:
+    # The bare tenant-domain suffix is a detection *pattern* (referenced by
+    # docs/LAB-VERIFICATION.md and scripts/check_redaction.py), not a tenant
+    # identifier — exact match is allowed.
+    text = "the redaction gate flags *.onmicrosoft.com hosts\n"
+    assert SCAN.scan_text(text, "docs/LAB-VERIFICATION.md") == []
+
+
+def test_tenant_subdomain_of_exact_allowed_suffix_is_blocked() -> None:
+    # A concrete tenant default domain must keep failing the scan even though
+    # the bare suffix is exact-allowed (built by concatenation so this test
+    # file itself stays clean).
+    host = "sometenant123" + "." + "onmicrosoft" + "." + "com"
+    violations = SCAN.scan_text(f"upn domain: {host}\n", "bad.md")
+    assert violations
+    assert any("allowlist" in violation.message for violation in violations)
+
+
 def test_synthetic_constants_are_documented() -> None:
     # 'documented synthetic constants' is a hard requirement: every allowed GUID
     # must appear in the module docstring.

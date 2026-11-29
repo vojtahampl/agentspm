@@ -127,6 +127,14 @@ ALLOWED_DOMAINS: tuple[str, ...] = (
     "googleapis.com",
 )
 
+# EXACT matches only — subdomains stay BLOCKED. `onmicrosoft.com` is the
+# Microsoft-owned suffix of every tenant's default domain: the bare suffix is
+# referenced as a *detection pattern* by docs/LAB-VERIFICATION.md and
+# scripts/check_redaction.py, while any concrete `<tenant>.onmicrosoft.com`
+# host IS a tenant identifier and must keep failing this scan. That is why
+# this entry must never move into ALLOWED_DOMAINS (which allows subdomains).
+ALLOWED_EXACT_DOMAINS: frozenset[str] = frozenset({"onmicrosoft.com"})
+
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 GUID_RE = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -183,6 +191,9 @@ def scan_text(text: str, path: str) -> list[Violation]:
                 message = f"GUID is not a documented synthetic constant: {match.group(0)}"
                 violations.append(Violation(path, lineno, message))
         for match in DOMAIN_RE.finditer(line):
+            domain = match.group(1).lower().rstrip(".")
+            if domain in ALLOWED_EXACT_DOMAINS:
+                continue  # the bare suffix only; subdomains fall through below
             if not _domain_allowed(match.group(1), ALLOWED_DOMAINS):
                 message = f"domain not on the reviewed allowlist: {match.group(1)}"
                 violations.append(Violation(path, lineno, message))
