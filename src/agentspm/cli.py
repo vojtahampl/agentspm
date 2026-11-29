@@ -53,7 +53,7 @@ from agentspm.doctor import (
     run_doctor,
 )
 from agentspm.evaluate import EvaluateError, find_policies_dir, run_evaluate
-from agentspm.graph.derive import derive
+from agentspm.graph.derive import DeriveConfigError, DeriveSettings, derive
 from agentspm.graph.store import GraphStore
 from agentspm.report import (
     META_DROPPED_DOCUMENTS,
@@ -249,9 +249,14 @@ def scan(
                 err=True,
             )
 
+    try:
+        derive_settings = DeriveSettings.from_config(cfg)
+    except DeriveConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG) from exc
+
     outcomes = run_collectors(store, collectors)
     events = [event for outcome in outcomes for event in outcome.events]
-    derive_result = derive(store, events)
+    derive_result = derive(store, events, derive_settings)
 
     scan_id = str(uuid.uuid4())
     scan_time = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

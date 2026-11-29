@@ -162,6 +162,22 @@ def render_md(report: dict[str, Any], controls: list[dict[str, Any]] | None = No
         lines += [f"- {md_escape(agent_id)}" for agent_id in shadow]
         lines.append("")
 
+    truncated = coverage.get("events_observed_truncated") or {}
+    if truncated:
+        lines += [
+            "### Event accumulator truncated",
+            "",
+            (
+                f"The shadow-observation accumulator hit its cap "
+                f"(`derive.events_observed_max_agents` = "
+                f"{truncated.get('max_agents', '?')}): "
+                f"{truncated.get('evicted_total', 0)} record(s) evicted in total "
+                f"({truncated.get('last_eviction_count', 0)} in the last eviction). "
+                "Evicted shadow observations no longer appear in the list above."
+            ),
+            "",
+        ]
+
     unattested = coverage.get("unattested_declarations") or []
     if unattested:
         lines += ["### Unattested agent declarations", ""]

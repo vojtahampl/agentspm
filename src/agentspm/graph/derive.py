@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
@@ -48,8 +49,78 @@ UNATTESTED_DECLARATIONS_META = "unattested_declarations"
 #: Accumulated event-derived facts per agent, so derive survives incremental
 #: scans (events are read once; the stream advances). Audit 2A2.
 EVENTS_OBSERVED_META = "events_observed"
+#: Explicit truncation marker: how many accumulator records the cap evicted
+#: (audit 2A2 — eviction is data loss and must never be silent).
+EVENTS_TRUNCATED_META = "events_observed_truncated"
 GRAPH_HASH_META = "graph_hash"
 EVENTS_RAW_REF = "posture/events"
+
+
+class DeriveConfigError(ValueError):
+    """The ``derive:`` config block is unusable (operator error, exit code 2)."""
+
+
+@dataclass(frozen=True)
+class DeriveSettings:
+    """Derive-stage knobs (config block ``derive:``) — the shadow age-out rule
+    and the accumulator cap (audit 2A2).
+
+    Both rules are computed from timestamps IN the data (event times), never
+    from the wall clock (FR-10): re-running derive over an unchanged store
+    yields the same shadow list and the same graph hash every time.
+
+    * ``shadow_agent_max_age_days`` — a shadow observation whose newest event
+      is older than this many days, measured against the newest event time the
+      accumulator holds, ages out: it leaves ``shadow_agents`` and its
+      accumulator record is pruned. ``0`` disables aging.
+    * ``events_observed_max_agents`` — hard cap on tracked agent records.
+      Over the cap, records of agents NOT in the inventory are evicted oldest
+      first (deterministic order) and the eviction is recorded under
+      ``events_observed_truncated`` in ``meta`` and in the report coverage —
+      never a silent trim. ``0`` disables the cap.
+    """
+
+    shadow_agent_max_age_days: int = 90
+    events_observed_max_agents: int = 1000
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any] | None) -> DeriveSettings:
+        block = config.get("derive") if isinstance(config, Mapping) else None
+        if block is None:
+            return cls()
+        if not isinstance(block, Mapping):
+            raise DeriveConfigError("config block 'derive' must be a mapping")
+        defaults = cls()
+
+        def _non_negative_int(key: str, default: int) -> int:
+            value = block.get(key, default)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise DeriveConfigError(
+                    f"derive.{key} must be a non-negative integer (0 disables), "
+                    f"got {value!r}"
+                )
+            return value
+
+        return cls(
+            shadow_agent_max_age_days=_non_negative_int(
+                "shadow_agent_max_age_days", defaults.shadow_agent_max_age_days
+            ),
+            events_observed_max_agents=_non_negative_int(
+                "events_observed_max_agents", defaults.events_observed_max_agents
+            ),
+        )
+
+
+def _parse_event_time(value: str) -> datetime | None:
+    """RFC3339 event time -> aware datetime; ``None`` for anything unparseable
+    (a record without a parseable time is never aged out on guesswork)."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 _CLASSIFICATION_RANK = {
     "public": 0,
@@ -73,9 +144,12 @@ def _classification_sort_key(name: str) -> tuple[int, str]:
 
 
 def derive(
-    store: GraphStore, events: Sequence[Mapping[str, Any]] = ()
+    store: GraphStore,
+    events: Sequence[Mapping[str, Any]] = (),
+    settings: DeriveSettings | None = None,
 ) -> DeriveResult:
     """Run the derive stage over the merged graph; returns what was derived."""
+    settings = settings if settings is not None else DeriveSettings()
     # Recompute wholesale: drop previous derive-sourced edges first.
     store.replace_collector_edges(DERIVE_COLLECTOR, [])
 
@@ -110,6 +184,10 @@ def derive(
         rec = event_facts.setdefault(agent_id, {})
         rec["seen"] = True
         time = str(event.get("time", ""))
+        # Aging key (audit 2A2): newest event time per agent, attested or not —
+        # the age-out rule below compares data times only, never the wall clock.
+        if time and time > str(rec.get("last_event_time", "")):
+            rec["last_event_time"] = time
         # Z2: `agent_id` is a caller-declared header. Only an event the gateway
         # attested (registered client x URN pair) is evidence about THIS agent;
         # otherwise it is an unverified claim and must not write provenance.
@@ -132,6 +210,64 @@ def derive(
             routing = rec.setdefault("routing", [])
             if enforcement_id not in routing:
                 routing.append(enforcement_id)
+
+    # ---- age-out + cap on the accumulator (audit 2A2) ------------------------
+    # Both rules key on `last_event_time` relative to the NEWEST event time the
+    # accumulator holds — a pure function of the data, so an unchanged store
+    # derives to the same shadow list and graph hash on every re-run (FR-10).
+    # Only records of agents absent from the inventory are pruned: in-inventory
+    # records feed last_seen/uses_model provenance and are bounded by the
+    # inventory itself.
+    reference = max(
+        (
+            parsed
+            for rec in event_facts.values()
+            if (parsed := _parse_event_time(str(rec.get("last_event_time", ""))))
+            is not None
+        ),
+        default=None,
+    )
+    if settings.shadow_agent_max_age_days > 0 and reference is not None:
+        cutoff = reference - timedelta(days=settings.shadow_agent_max_age_days)
+        aged_out = sorted(
+            aid
+            for aid, rec in event_facts.items()
+            if aid not in known
+            and (seen_at := _parse_event_time(str(rec.get("last_event_time", ""))))
+            is not None
+            and seen_at < cutoff
+        )
+        for aid in aged_out:
+            del event_facts[aid]
+        if aged_out:
+            log.warning(
+                "shadow_agents_aged_out",
+                count=len(aged_out),
+                agent_ids=aged_out,
+                max_age_days=settings.shadow_agent_max_age_days,
+            )
+    cap = settings.events_observed_max_agents
+    if cap > 0 and len(event_facts) > cap:
+        evictable = sorted(
+            (aid for aid in event_facts if aid not in known),
+            key=lambda aid: (str(event_facts[aid].get("last_event_time", "")), aid),
+        )
+        evicted = evictable[: max(len(event_facts) - cap, 0)]
+        for aid in evicted:
+            del event_facts[aid]
+        if evicted:
+            # Explicit marker, never a silent trim (audit 2A2): the counter is
+            # cumulative and surfaces in the report coverage block.
+            marker = store.get_meta_json(EVENTS_TRUNCATED_META) or {}
+            marker["evicted_total"] = int(marker.get("evicted_total", 0)) + len(evicted)
+            marker["last_eviction_count"] = len(evicted)
+            marker["max_agents"] = cap
+            store.set_meta_json(EVENTS_TRUNCATED_META, marker)
+            log.warning(
+                "events_observed_truncated",
+                evicted=len(evicted),
+                cap=cap,
+            )
     store.set_meta_json(EVENTS_OBSERVED_META, event_facts)
 
     # Project the accumulated observations against the CURRENT inventory. Shadow

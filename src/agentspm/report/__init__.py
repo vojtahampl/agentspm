@@ -27,6 +27,7 @@ from typing import Any
 import yaml
 
 from agentspm.graph.derive import (
+    EVENTS_TRUNCATED_META,
     GRAPH_HASH_META,
     SHADOW_AGENTS_META,
     UNATTESTED_DECLARATIONS_META,
@@ -146,6 +147,9 @@ def _coverage(
         "unattested_declarations": store.get_meta_json(
             UNATTESTED_DECLARATIONS_META
         ) or [],
+        # Explicit accumulator-truncation marker (audit 2A2): eviction of shadow
+        # observation records is data loss and must be visible, never silent.
+        "events_observed_truncated": store.get_meta_json(EVENTS_TRUNCATED_META) or {},
     }
 
 

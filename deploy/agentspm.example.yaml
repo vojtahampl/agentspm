@@ -124,6 +124,19 @@ opa:
 # checkout layout); evaluate always passes the pack's capabilities.json.
 # policies_dir: policies/v0.1
 
+# Derive-stage rules (audit 2A2). Both are computed from event timestamps in
+# the data — never the wall clock — so repeated scans over an unchanged source
+# stay deterministic (same graph_hash, same shadow_agents list).
+derive:
+  # A shadow observation whose newest event is older than this many days
+  # (relative to the newest event time the accumulator holds) ages out of
+  # `shadow_agents` and its accumulator record is pruned. 0 disables aging.
+  shadow_agent_max_age_days: 90
+  # Hard cap on tracked per-agent event records. Over the cap, records of
+  # agents NOT in the inventory are evicted oldest-first; every eviction is
+  # recorded in the report coverage (`events_observed_truncated`). 0 disables.
+  events_observed_max_agents: 1000
+
 # Deployment values the evaluate stage injects as data.config (tri-state:
 # a missing allowlist makes the dependent controls report "unknown", never
 # "fail" — INV-02):

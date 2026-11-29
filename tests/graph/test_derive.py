@@ -6,10 +6,16 @@ agent ids become shadow-agent policy input, not graph nodes (EGRESS-001).
 
 from __future__ import annotations
 
+import pytest
+
 from agentspm.graph import CollectorBatch, derive, merge_batch
 from agentspm.graph.derive import (
+    EVENTS_OBSERVED_META,
+    EVENTS_TRUNCATED_META,
     SHADOW_AGENTS_META,
     UNATTESTED_DECLARATIONS_META,
+    DeriveConfigError,
+    DeriveSettings,
 )
 from agentspm.graph.store import DERIVE_COLLECTOR
 from agentspm.validate import DocumentValidator
@@ -284,3 +290,96 @@ def test_attested_declaration_for_unknown_agent_is_still_shadow(store):
     assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
     assert store.get_meta_json(UNATTESTED_DECLARATIONS_META) == []
     assert store.get_asset(SHADOW) is None
+
+
+def test_2a2_shadow_observation_ages_out_by_data_time_not_wall_clock(store):
+    """Audit 2A2 follow-up: the explicit age-out rule. The cutoff is measured
+    against the NEWEST event time in the accumulator — a pure function of the
+    data — so the rule cannot flap with the wall clock."""
+    _seed(store)
+    settings = DeriveSettings(shadow_agent_max_age_days=90)
+    result = derive(
+        store,
+        [
+            _event(SHADOW, time="2026-01-01T00:00:00Z", model=MODEL_M),
+            _event(AGENT_A, time="2026-10-15T17:00:00Z", model=MODEL_M),
+        ],
+        settings,
+    )
+    assert result.shadow_agent_ids == ()
+    assert store.get_meta_json(SHADOW_AGENTS_META) == []
+    # the pruned record no longer grows the accumulator
+    assert SHADOW not in store.get_meta_json(EVENTS_OBSERVED_META)
+
+
+def test_2a2_aging_disabled_with_zero_keeps_old_shadow(store):
+    """`shadow_agent_max_age_days: 0` disables aging — documented opt-out."""
+    _seed(store)
+    settings = DeriveSettings(shadow_agent_max_age_days=0)
+    result = derive(
+        store,
+        [
+            _event(SHADOW, time="2026-01-01T00:00:00Z", model=MODEL_M),
+            _event(AGENT_A, time="2026-10-15T17:00:00Z", model=MODEL_M),
+        ],
+        settings,
+    )
+    assert result.shadow_agent_ids == (SHADOW,)
+
+
+def test_2a2_shadow_within_max_age_stays_and_rescans_are_deterministic(store):
+    """Acceptance 2A2: three scans of an unchanged source -> the same
+    graph_hash and the same shadow list, with the aging rule ACTIVE."""
+    _seed(store)
+    settings = DeriveSettings()  # defaults: 90 days, cap 1000
+    r1 = derive(
+        store, [_event(SHADOW, time="2026-10-01T00:00:00Z", model=MODEL_M)], settings
+    )
+    r2 = derive(store, [], settings)
+    r3 = derive(store, [], settings)
+    assert r1.shadow_agent_ids == r2.shadow_agent_ids == r3.shadow_agent_ids == (SHADOW,)
+    assert r1.graph_hash == r2.graph_hash == r3.graph_hash
+    assert store.get_meta_json(SHADOW_AGENTS_META) == [SHADOW]
+
+
+def test_2a2_events_observed_cap_evicts_oldest_with_explicit_marker(store):
+    """Audit 2A2 follow-up: the accumulator cap. Eviction is oldest-first,
+    deterministic, and NEVER silent — the marker lands in meta (and from there
+    in the report coverage block)."""
+    _seed(store)
+    shadows = [f"agentspm:agent:contoso:shadow-{i}" for i in (1, 2, 3)]
+    events = [
+        _event(shadows[0], time="2026-10-15T15:00:00Z"),
+        _event(shadows[1], time="2026-10-15T16:00:00Z"),
+        _event(shadows[2], time="2026-10-15T17:00:00Z"),
+    ]
+    settings = DeriveSettings(events_observed_max_agents=2)
+    result = derive(store, events, settings)
+    assert result.shadow_agent_ids == (shadows[1], shadows[2])
+    assert shadows[0] not in store.get_meta_json(EVENTS_OBSERVED_META)
+    assert store.get_meta_json(EVENTS_TRUNCATED_META) == {
+        "evicted_total": 1,
+        "last_eviction_count": 1,
+        "max_agents": 2,
+    }
+    # a re-scan without new events evicts nothing further (no counter drift)
+    again = derive(store, [], settings)
+    assert again.shadow_agent_ids == (shadows[1], shadows[2])
+    assert store.get_meta_json(EVENTS_TRUNCATED_META)["evicted_total"] == 1
+
+
+def test_2a2_derive_settings_from_config_validates():
+    """The config block is explicit: unknown shapes fail loudly (exit 2 path)."""
+    assert DeriveSettings.from_config(None) == DeriveSettings()
+    assert DeriveSettings.from_config({}) == DeriveSettings()
+    custom = DeriveSettings.from_config(
+        {"derive": {"shadow_agent_max_age_days": 7, "events_observed_max_agents": 5}}
+    )
+    assert custom.shadow_agent_max_age_days == 7
+    assert custom.events_observed_max_agents == 5
+    with pytest.raises(DeriveConfigError):
+        DeriveSettings.from_config({"derive": {"shadow_agent_max_age_days": -1}})
+    with pytest.raises(DeriveConfigError):
+        DeriveSettings.from_config({"derive": {"events_observed_max_agents": "lots"}})
+    with pytest.raises(DeriveConfigError):
+        DeriveSettings.from_config({"derive": []})
