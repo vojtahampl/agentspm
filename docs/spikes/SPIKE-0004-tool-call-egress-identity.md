@@ -64,11 +64,16 @@ the log does not carry in either case is the agent or the party that caused
 the call: the 2026-12-14 row attributes to a named employee an operation
 that an anonymous internet visitor triggered.
 
-Two limits on that row: the CSV export does not carry the `agent.*` fields
+Three notes on that row. The CSV export does not carry the `agent.*` fields
 the JSON export does, so the `notAgentic` observation above rests on the
-earlier export only; and the row's "authentication requirement" field and the
-token's `amr` claim describe different things, so no claim is made about
-their difference.
+earlier export only — none of the CSV's 56 columns names the agent, which is
+a weaker statement than the JSON one. The row's "authentication requirement"
+field and the token's `amr` claim describe different things, so no claim is
+made about their difference. And the token that reached the endpoint carries
+`iat`/`nbf` **five minutes before** the row's timestamp: recorded here as an
+observation, not as an argument about what the row represents — a backdated
+`iat` for clock skew and a separate acquisition at call time both fit it, and
+this run does not separate them.
 
 ## The anonymous channel (2026-12-14)
 
