@@ -16,8 +16,8 @@ cd "$(dirname "$0")/.."
 
 # Pin kept identical to Containerfile (ARG OPA_VERSION / OPA_SHA256) and the
 # README quickstart. Bump all three together.
-OPA_VERSION=1.21.4
-OPA_SHA256=2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630
+OPA_VERSION=1.23.2
+OPA_SHA256=287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b
 OPA_BIN="${OPA_BIN:-$PWD/.opa-bin/opa-${OPA_VERSION}}"
 
 command -v uv >/dev/null 2>&1 || {

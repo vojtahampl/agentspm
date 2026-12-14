@@ -36,8 +36,8 @@ ARG UBI_DIGEST=sha256:c4c285d42941ebb2bd4da878479008e1e4536bb599aad1dbe568f89de9
 # --- builder: build the project wheel + collect dependency wheels ------------
 FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG}@${UBI_DIGEST} AS builder
 
-ARG OPA_VERSION=1.21.4
-ARG OPA_SHA256=2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630
+ARG OPA_VERSION=1.23.2
+ARG OPA_SHA256=287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b
 
 RUN microdnf install -y python3.12 python3.12-pip \
     && microdnf clean all
@@ -70,7 +70,7 @@ RUN curl -sSfL -o /opa \
 # --- runtime ------------------------------------------------------------------
 FROM registry.access.redhat.com/ubi9/ubi-minimal:${UBI_TAG}@${UBI_DIGEST}
 
-ARG OPA_SHA256=2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630
+ARG OPA_SHA256=287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b
 
 # `microdnf update` pred instalaci: mezi dvema rebuildy base image se objevi nove
 # opravy a bez tohoto kroku by image nesl znamou a opravitelnou CVE jen proto, ze
