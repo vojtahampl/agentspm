@@ -36,7 +36,7 @@ to be wrong and are reported as wrong.
 | step | click (operator) | platform record | plane effect |
 |---|---|---|---|
 | create | T+0 | `bot.createdon` = T+4 s | inventory: row appears · identity: **nothing** |
-| converse (test chat) | T+1 m 47 s | — | agent answers · identity: **nothing** |
+| converse (test chat) | T+1 m 47 s | — | agent answers in test chat · identity: **nothing** |
 | admin console shows it | — | — | **~15–16 min** after create (vendor documents "up to 15 minutes") |
 | publish | T+20 m 21 s | `operationStart` = click + 1 s | — |
 | **identity created** | — | `servicePrincipal.createdDateTime` = **operationStart + 5 s** | identity: object appears |
@@ -46,7 +46,7 @@ to be wrong and are reported as wrong.
 | **identity deleted** | — | `deletedDateTime` = click + 13 s | identity: object gone (live), present in recycle bin |
 
 **Blind window** = from creation to the **start** of the publish operation.
-For this agent: **20 min 25 s**, containing one real conversation. The
+For this agent: **20 min 25 s**, containing one test-chat conversation. The
 earlier measurement (2026-12-01) could only bound it by `publishedon`, i.e.
 the *end* of the operation; the operation's own `operationStart` timestamp
 narrows it by ~20 s and shows the identity is created at the beginning of
@@ -64,15 +64,15 @@ subsequent publishes.
 | bot row at creation, no identity | **confirmed** |
 | agent converses while identity plane is empty | **confirmed** |
 | identity appears during publication | **confirmed, sharpened** (at operation start +5 s) |
-| unpublishing leaves the identity behind | **untestable — the product offers no unpublish**; the only exit is deletion |
-| deletion leaves an orphan identity behind | **refuted** — identity removed in 13 s |
+| unpublishing leaves the identity behind | **untestable — I found no unpublish action in either surface I used**; the only exit offered was deletion |
+| deletion leaves an orphan identity behind | **refuted** — identity soft-deleted in 13 s |
 | a configuration change (model) creates an identity | **refuted** — 36+ min, no identity |
 | a configuration change flips the agent's "harness" | **refuted** — value unchanged |
 
 The orphan-identity prediction is the one worth stating plainly: the
 expectation was an identity object outliving its agent with no activity to
-discover it by. **It does not happen.** Agent deletion removes the identity
-object within seconds. The identity does land in the directory recycle bin
+discover it by. **It did not happen in this run.** Agent deletion soft-deleted
+the identity object within seconds. The identity does land in the directory recycle bin
 (`/directory/deletedItems/microsoft.graph.servicePrincipal`, restorable for
 the standard retention period), so "gone from the live plane" and "gone"
 are not the same statement — see the v0.2 inputs below.
