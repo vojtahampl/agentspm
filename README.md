@@ -208,8 +208,8 @@ scripts/setup-hooks.sh   # MANDATORY for contributors: SEC-D5 pre-commit/pre-pus
 # 1) OPA engine — the one external binary. Download the exact version this
 #    repo pins (same version+sha256 the container build enforces):
 curl -sLo "$HOME/.local/bin/opa" \
-  "https://openpolicyagent.org/downloads/v1.21.4/opa_linux_amd64_static"
-echo "2ab571f367f293bb19523b76f92f1945bbf245003392c7f392903f95c2b9b630  $HOME/.local/bin/opa" | sha256sum -c -
+  "https://openpolicyagent.org/downloads/v1.23.2/opa_linux_amd64_static"
+echo "287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b  $HOME/.local/bin/opa" | sha256sum -c -
 chmod +x "$HOME/.local/bin/opa"
 
 # 2) evaluate refuses to run an unpinned OPA engine — pin the binary you trust:
