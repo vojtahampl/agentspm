@@ -13,6 +13,26 @@ Closes 2A12, the last open finding of the second clean-room audit (four
 minor hardening items), and re-synchronizes the README market section with
 the sources as verified on 2026-11-29.
 
+### Added
+- **SPIKE-0003 / SPIKE-0004 (`docs/spikes/`): two executed live-tenant
+  spikes.** SPIKE-0003 measures the agent identity lifecycle across the
+  identity, inventory and admin planes (create → converse → publish →
+  delete, with the publish operation's own timestamps); it reports two
+  pre-registered predictions as **refuted** — a deleted agent leaves no
+  orphan identity (soft-deleted in 13 s, restorable from the directory
+  recycle bin), and a configuration change neither creates an identity nor changes
+  the agent's harness. SPIKE-0004 measures which identity reaches an
+  external endpoint on a tool call, including an unauthenticated channel:
+  with the tool bound to maker-provided credentials an anonymous visitor can
+  cause outbound calls carrying the maker's delegated identity, while end-user
+  credentials refuse to borrow it. Both documents pass
+  `scripts/check_redaction.py`; both list their limits, including the one
+  that forbids any claim about the token's `ipaddr`.
+- **Inputs recorded for v0.2** (from SPIKE-0003): read
+  `/directory/deletedItems` for agent identities and represent deletion
+  explicitly, instead of letting a deleted agent's nodes vanish from the
+  graph with no trace that the identity is still restorable.
+
 ### Fixed
 - **2A12 — state-before-merge atomicity:** collector state (ETag / `since` /
   event tail) is persisted only after its batch landed in the store; a crash

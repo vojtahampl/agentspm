@@ -258,6 +258,7 @@ deployment, not of a fresh clone. To scan your own tenant instead of the mock, f
 | [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md) | two-stage release gate: quality (binding even privately) and publication |
 | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | schema-change process (ADR now, RFC from publication) |
 | [docs/LAB-VERIFICATION.md](docs/LAB-VERIFICATION.md) | live-tenant verification runbook for the experimental discovery collectors (SPIKE-0001/0002) |
+| [docs/spikes/](docs/spikes/) | read-surface checklists (SPIKE-0001/0002) and executed live-tenant measurements: identity lifecycle across planes (SPIKE-0003), egress identity on tool calls (SPIKE-0004) |
 | [docs/adr/](docs/adr/) | architecture decision records |
 
 ## Repository layout
