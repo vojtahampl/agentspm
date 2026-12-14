@@ -10,14 +10,14 @@ permissions:
   contents: read
 
 env:
-  # 1.21.2 -> 1.23.2 on 2026-10-27: trivy found a HIGH CVE-2026-111943 in the
+  # 1.21.2 -> 1.21.4 on 2026-10-27: trivy found a HIGH CVE-2026-111943 in the
   # pinned binary (crypto/x509 in go1.27.2, MITM via untrusted intermediate
-  # certificates). 1.23.2 is built with go1.27.3, i.e. the fixed one. The pin is
+  # certificates). 1.21.4 is built with go1.27.3, i.e. the fixed one. The pin is
   # never lowered — a lower version means reintroducing that vulnerability.
-  # 1.23.2 -> 1.23.2 on 2026-12-14: trivy found HIGH CVE-2026-116591 in
+  # 1.21.4 -> 1.23.2 on 2026-12-14: trivy found HIGH CVE-2026-116591 in
   # github.com/klauspost/compress v1.20.0, vendored in the pinned binary.
   # Measured on both binaries with `strings opa | grep -oE '<module>@v[0-9.]+'`:
-  # 1.23.2 vendors klauspost/compress v1.20.0 and golang.org/x/net v0.60.0;
+  # 1.21.4 vendors klauspost/compress v1.20.0 and golang.org/x/net v0.60.0;
   # 1.23.2 vendors v1.20.5 and v0.62.0, so the bump closes this finding and
   # also satisfies the removal condition of the one .trivyignore entry, which
   # is dropped in the same commit. Verified before bumping, with the CI
